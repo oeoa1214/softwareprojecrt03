@@ -55,6 +55,23 @@ def test_error_result_code_raises():
         HospitalApi().make_hospitals(bad, BEDS_XML)
 
 
+def test_portal_error_response_raises():
+    """공공데이터포털 오류 응답(resultCode 없이 returnReasonCode)도 오류로 보고, 그 이유를 남긴다"""
+    bad = ("<OpenAPI_ServiceResponse><cmmMsgHeader><errMsg>SERVICE ERROR</errMsg>"
+           "<returnAuthMsg>LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR</returnAuthMsg>"
+           "<returnReasonCode>22</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>").encode("utf-8")
+    with pytest.raises(ValueError, match="LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR"):
+        HospitalApi().make_hospitals(bad, BEDS_XML)
+
+
+def test_last_error_kept_when_api_fails(tmp_path):
+    """API가 실패하면 last_error에 실패 이유가 남는다 (인증키 파일이 없을 때)"""
+    api = HospitalApi(key_path=str(tmp_path / "없는키.txt"), dummy_csv=DUMMY)
+    rows, is_dummy = api.load_hospitals()
+    assert is_dummy is True
+    assert api.last_error.startswith("FileNotFoundError")
+
+
 # ================================================================ TE-01 · TE-02
 @pytest.mark.skipif(not os.path.exists(LIST_FILE), reason="저장한 실제 응답이 없음")
 def test_TE01_saved_response_to_db(tmp_path):
@@ -77,9 +94,10 @@ def test_TE01_saved_response_to_db(tmp_path):
 @pytest.mark.skipif(not os.path.exists(KEY), reason="api_key.txt가 없어서 실제 API는 건너뜀")
 def test_TE01_real_api():
     """TE-01 API 부분: 실제 API로 대구 응급의료기관을 받는다 (api_key.txt가 있을 때만)"""
-    rows, is_dummy = HospitalApi(key_path=KEY, dummy_csv=DUMMY).load_hospitals()
+    api = HospitalApi(key_path=KEY, dummy_csv=DUMMY)
+    rows, is_dummy = api.load_hospitals()
     print("받은 병원", len(rows), "곳 / 병상 정보", sum(1 for r in rows if r[7] is not None), "곳")
-    assert is_dummy is False
+    assert is_dummy is False, f"API 실패 이유: {api.last_error}"
     assert len(rows) > 0
     assert all(35.5 < r[2] < 36.1 and 128.3 < r[3] < 128.9 for r in rows)    # 대구 근처 좌표
 

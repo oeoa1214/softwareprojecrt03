@@ -27,7 +27,9 @@ class Save:
             return -1
         # sort_hospitals 결과 한 줄을 변수 6개로 풀어 쓴다 (튜플 언패킹)
         hpid, name, beds, eta_min, distance_m, node_count = selected
-        is_recommended = (results[0][0] == hpid)      # 맨 앞(추천) 병원을 골랐는지
+        # 맨 앞 병원을 골랐고, 그 병원에 병상이 있을 때만 추천 (병상 있는 병원이 없으면 추천도 없음, 설계서 3.11)
+        first_beds = results[0][2]
+        is_recommended = (results[0][0] == hpid) and first_beds is not None and first_beds > 0
         # DB에는 사고 지점, 경로 결과, 지나는 교차로 표 3개가 한 번에 저장된다 (Repository가 처리)
         route_id = self.__repo.save_route(acc_lat, acc_lon, acc_node_id, hpid, eta_min, distance_m,
                                           node_count, beds, is_recommended, route_nodes)

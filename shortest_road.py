@@ -8,7 +8,7 @@ import heapq
 
 
 class ShortestRoad:
-#⭐속도 제한: 1~150km/ 비정상적인 속도 데이터를 걸러내기 위해서
+    #🌠속도 제한: 1~150km/ 비정상적인 속도 데이터를 걸러내기 위해서
     MIN_SPEED = 1
     MAX_SPEED = 150
 
@@ -21,9 +21,12 @@ class ShortestRoad:
         self.__dist = {} #_dist: {"A":0, "B": 10, "C": 20} 자기 자신도 저장
 #⭐ self._prev:바로 이전 교차로를 저장하는 딕셔너리
         self.__prev = {} #_prev: {"A":none, "B": "A", "C": "B"}  A->B->C
-#⭐ 이전 구간의 길이 저장하는 딕셔너리 
+#⭐ self._prev_len: 이전 구간의 길이 저장하는 딕셔너리 
         self.__prev_len = {} #_prev_len: {"A":0, "B": 100, "C": 50}  A->B 길이 100m, B->C 길이 50m
+#⭐ self._start: 다익스트라를 시작한 교차로
         self.__start = None
+        # API 속도가 있는 구간 (출발 교차로, 도착 교차로). 경로 색에서 「정보 없음」을 가를 때 쓴다 (D-29)
+        self.__api_edge = set()
 
         # 속도 목록을 {도로 번호: 속도} 사전으로 바꾸면 도로마다 바로 찾을 수 있다
         speed_by_link = {link_id: spd for link_id, spd in speeds}
@@ -37,12 +40,14 @@ class ShortestRoad:
             time_s = self.passway_time(length_m, speed)
             # setdefault: f_node 칸이 없으면 빈 목록을 만들고, 있으면 그대로 쓴 뒤 도로 하나를 추가한다
             self.__graph.setdefault(f_node, []).append((t_node, time_s, length_m))
+            if link_id in speed_by_link:
+                self.__api_edge.add((f_node, t_node))
             # 도착 교차로도 칸을 만들어 둔다. 나가는 도로가 없는 막다른 교차로도 graph에 있어야 오류가 안 난다
             self.__graph.setdefault(t_node, [])
 
+#⭐ passway_time:도로 한 구간의 길이와 통행속도를 이용해서 해당 구간을 통과하는 데 걸리는 시간을 계산하는 함수  
+#passway_time= 가중치 구하는 함수
     def passway_time(self, length, speed):
-        """반환: 통행 시간(초) = 길이(m) / (속도(km/h) x 1000 / 3600)"""
-        # km/h를 m/s로 바꾸려면 x1000 ÷3600. 시간(초) = 길이(m) ÷ 속도(m/s)
         return length / (speed * 1000 / 3600)
 
     def dijkstra(self, start):
@@ -77,14 +82,14 @@ class ShortestRoad:
         # 결과를 객체에 저장해 둔다. sort_hospitals, make_route가 나중에 쓴다
         self.__dist, self.__prev, self.__prev_len, self.__start = dist, prev, prev_len, start
         return dist
-
+#⭐ sort_hospitals: 병원 키로 병원정보와 최소시간 경로 들을 담아서 정렬 하는 함수
     def sort_hospitals(self, hospitals):
-        """hospitals = [(hpid:str, name:str, node_id:int, beds:int 또는 None), ...]
-        반환: [(hpid, name, beds, eta_min:float, distance_m:float, node_count:int), ...]
-              도착 시간 순, 병상 0 이하·None은 맨 뒤 (그 안에서도 도착 시간 순)"""
         # dijkstra를 먼저 부르지 않았으면 계산 결과가 없으므로 오류를 낸다
+#⭐ self_start: 다익스트라를 시작한 교차로
         if self.__start is None:
+            #🌠 raise는 throw와 비슷한 역할 예외던지기
             raise ValueError("dijkstra를 먼저 불러야 합니다")
+#⭐ rows: 병원정보+다익스트라 계산 결과인 예상 도착시간+ 경로 길이 정보를 담는 임시 리스트
         rows = []
         for hpid, name, node_id, beds in hospitals:
             if node_id not in self.__dist:
@@ -96,15 +101,15 @@ class ShortestRoad:
             # 첫 교차로(사고 지점)는 오는 도로가 없으므로 route[1:]부터 도로 길이를 더한다. 사고 교차로=병원 교차로면 0m
             distance_m = sum(self.__prev_len[n] for n in route[1:])
             rows.append((hpid, name, beds, eta_min, distance_m, len(route)))
-        # 병상이 있으면 0, 없거나 모르면(None) 1. 이 값으로 정렬하면 병상 있는 병원이 앞에 온다
+            # 병상이 있으면 0, 없거나 모르면(None) 1. 이 값으로 정렬하면 병상 있는 병원이 앞에 온다
+        #🌠 lamda는 간단한 함수만들기
         no_bed = lambda r: 0 if (r[2] is not None and r[2] > 0) else 1
         # 1순위는 병상 유무, 2순위는 도착 시간(분) 오름차순
         rows.sort(key=lambda r: (no_bed(r), r[3], r[4]))
         return rows
 
     def make_route(self, hospital_node):
-        """반환: [사고 교차로, ..., 병원 교차로] 순서의 교차로 번호 목록 (갈 수 없으면 [])"""
-        # dist에 없다 = 도로로 닿을 수 없는 병원이므로 빈 목록을 돌려준다
+         #🌠 not in: 왼쪽이 오른 쪽 안에 없으면 1
         if hospital_node not in self.__dist:
             return []
         route = []
@@ -116,3 +121,15 @@ class ShortestRoad:
         # 병원에서 사고 지점 방향으로 모았으므로 뒤집어서 '사고 -> 병원' 순서로 만든다
         route.reverse()
         return route
+
+    def edge_info(self, a, b):
+        """경로의 한 구간 a -> b (dijkstra 뒤, make_route 결과에서 이웃한 두 교차로)
+        반환: (통행 시간(초), 속도(km/h), API 속도가 있는 구간인지) (D-29)"""
+        # 다익스트라가 b에 a를 거쳐 왔으므로, 두 누적 시간의 차가 이 구간의 가중치(통행 시간)다
+        if a not in self.__dist or b not in self.__dist:
+            return 0, None, False          # 지금 사고 지점에서 계산하지 않은 교차로면 0초 · 정보 없음 (오류 방지)
+        time_s = self.__dist[b] - self.__dist[a]
+        length_m = self.__prev_len[b]
+        # 속도(km/h) = 길이(m) ÷ 시간(초) × 3.6
+        speed = length_m / time_s * 3.6 if time_s > 0 else None
+        return time_s, speed, (a, b) in self.__api_edge

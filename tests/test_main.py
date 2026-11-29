@@ -7,8 +7,8 @@ PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, PROJECT)
 
 import pytest
-from main import (prepare, MSG_HOSPITAL_FAIL, MSG_SPEED_FAIL, MSG_ROAD_FAIL,
-                  MSG_NO_ROAD, MSG_NO_HOSPITAL)
+from main import prepare
+from page_tinker.message import Message
 from repository import Repository
 from road_api import RoadApi
 
@@ -60,7 +60,8 @@ def test_start_normal(repo):
     """API가 다 되면 안내 문구 없이 준비되고, 병원 · 속도가 저장된다"""
     parts, messages = prepare(repo, FakeRoadApi(), FakeHospitalApi(API_ROWS, False))
     assert parts is not None and messages == []
-    assert set(parts) == {"repo", "crossroad", "road", "hospital_search", "save", "past_route"}
+    assert set(parts) == {"repo", "crossroad", "road", "hospital_search", "save", "past_route",
+                          "road_api", "hospital_api"}       # road_api · hospital_api는 60초 갱신용 (D-22)
     assert len(repo.get_hospitals()) == 3
     assert len(repo.get_latest_speeds()) == 2
 
@@ -85,12 +86,12 @@ def test_restart_does_not_duplicate(repo):
 def test_EX03_road_dummy(repo):
     """도로망 CSV를 못 읽어 더미를 쓰면 EX-03 문구를 띄우고 계속 실행한다"""
     parts, messages = prepare(repo, FakeRoadApi(road_dummy=True), FakeHospitalApi(API_ROWS, False))
-    assert parts is not None and messages == [MSG_ROAD_FAIL]
+    assert parts is not None and messages == [Message.ROAD_DUMMY]
 
 
 def test_no_road_exits(repo):
     """도로망 CSV도 더미 CSV도 없으면 안내 후 종료"""
-    assert prepare(repo, FakeRoadApi(broken=True), FakeHospitalApi(API_ROWS, False)) == (None, [MSG_NO_ROAD])
+    assert prepare(repo, FakeRoadApi(broken=True), FakeHospitalApi(API_ROWS, False)) == (None, [Message.NO_ROAD])
 
 
 # ================================================================ 병원 (흐름도 4, EX-01, D-8)
@@ -98,14 +99,14 @@ def test_EX01_api_fail_uses_saved_hospitals(repo):
     """병원 API가 실패해도 지난번에 저장한 병원이 있으면 그걸 쓴다"""
     prepare(repo, FakeRoadApi(), FakeHospitalApi(API_ROWS, False))
     parts, messages = prepare(repo, FakeRoadApi(), FakeHospitalApi([], True))
-    assert parts is not None and messages == [MSG_HOSPITAL_FAIL]
+    assert parts is not None and messages == [Message.HOSPITAL_SAVED]
     assert len(repo.get_hospitals()) == 3
 
 
 def test_EX01_api_fail_uses_dummy(repo):
     """병원 API가 실패하고 저장된 병원이 없으면 더미 병원을 저장해서 쓴다"""
     parts, messages = prepare(repo, FakeRoadApi(), FakeHospitalApi(API_ROWS[:1], True))
-    assert parts is not None and messages == [MSG_HOSPITAL_FAIL]
+    assert parts is not None and messages == [Message.HOSPITAL_DUMMY]
     assert [h[0] for h in repo.get_hospitals()] == ["A0001"]
 
 
@@ -113,15 +114,22 @@ def test_no_hospital_exits(repo):
     """병원 API 실패 + 저장된 병원 없음 + 더미도 없음이면 안내 후 종료 (D-8)"""
     parts, messages = prepare(repo, FakeRoadApi(), FakeHospitalApi([], True))
     assert parts is None
-    assert messages == [MSG_HOSPITAL_FAIL, MSG_NO_HOSPITAL]
+    assert messages == [Message.NO_HOSPITAL]
 
 
 # ================================================================ 속도 (흐름도 5, EX-02)
 def test_EX02_speed_fail(repo):
     """속도 API가 실패하면 EX-02 문구를 띄우고 계속 실행한다 (저장된 속도가 없으면 제한 속도로 계산)"""
     parts, messages = prepare(repo, FakeRoadApi(speed_ok=False), FakeHospitalApi(API_ROWS, False))
-    assert parts is not None and messages == [MSG_SPEED_FAIL]
+    assert parts is not None and messages == [Message.SPEED_DUMMY]
     assert repo.get_latest_speeds() == []
+
+
+def test_EX02_speed_fail_uses_saved(repo):
+    """속도 API가 실패해도 저장된 속도가 있으면 「마지막으로 저장한 속도」 문구"""
+    prepare(repo, FakeRoadApi(), FakeHospitalApi(API_ROWS, False))
+    parts, messages = prepare(repo, FakeRoadApi(speed_ok=False), FakeHospitalApi(API_ROWS, False))
+    assert parts is not None and messages == [Message.SPEED_SAVED]
 
 
 # ================================================================ TE-29 계산 부분 (D-12)

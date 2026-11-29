@@ -5,6 +5,8 @@ import csv
 import sys
 # time: 시작 준비에 몇 초 걸렸는지 잰다 (기준 5초 이내)
 import time
+# tkinter: 960×650 창 하나를 만든다. 모든 화면이 이 창 안에서 바뀐다
+import tkinter as tk
 
 # 아래 import들은 모두 우리 프로젝트의 클래스 파일이다. main.py가 이들을 만들어 서로 연결한다
 from repository import Repository
@@ -15,14 +17,10 @@ from shortest_road import ShortestRoad
 from hospital_search import HospitalSearch
 from save import Save
 from past_route_manager import PastRouteManager
-
-# 계획서 2.6 EX 표 문구 그대로
-MSG_HOSPITAL_FAIL = "병원 API 호출 실패했습니다. 가상 데이터로 실행됩니다."        # EX-01
-MSG_SPEED_FAIL = "도로 API 호출 실패했습니다. 가상 데이터로 실행됩니다."           # EX-02
-MSG_ROAD_FAIL = "표준노드링크 파일 읽기 실패했습니다. 가상 데이터로 실행됩니다"     # EX-03
-# 흐름도의 「안내 후 종료」 문구 (계획서 EX 표에 없어서 새로 정함, D-8)
-MSG_NO_ROAD = "도로 정보를 불러올 수 없어 프로그램을 종료합니다."
-MSG_NO_HOSPITAL = "병원 정보를 불러올 수 없어 프로그램을 종료합니다."
+# 화면: 안내 문구 · 경고창(Message), 메인 화면(StartUi), 지도 화면(Ui)
+from page_tinker.message import Message
+from page_tinker.start_ui import StartUi
+from page_tinker.ui import Ui
 
 
 def attach_nodes(rows, crossroad):
@@ -43,8 +41,8 @@ def prepare(repo, road_api, hospital_api):
     """흐름도 2~6번: 데이터를 준비하고 화면이 쓸 객체를 만든다.
     반환: (parts, messages)
       parts = 화면이 쓸 객체 묶음(dict), 종료해야 하면 None
-      messages = 화면에 차례대로 띄울 안내 문구 목록"""
-    # 화면에 띄울 안내 문구를 순서대로 모은다 (지금은 print, 2주차에 Message 창으로 바꾼다)
+      messages = 화면에 차례대로 띄울 안내 문구 목록 [(첫 문장, 둘째 문장), ...] (Message 상수)"""
+    # 화면에 띄울 안내 문구를 순서대로 모은다 (load가 경고창으로 하나씩 띄운다)
     messages = []
 
     # 2. 도로망 CSV를 읽는다. 못 읽으면 RoadApi가 더미 CSV를 읽는다 (EX-03). 더미도 없으면 안내 후 종료
@@ -52,9 +50,9 @@ def prepare(repo, road_api, hospital_api):
         # RoadApi.load_node_link: (교차로, 도로, 더미 여부)를 돌려받는다
         nodes, links, road_dummy = road_api.load_node_link()
     except (OSError, ValueError, KeyError, csv.Error):
-        return None, [MSG_NO_ROAD]
+        return None, [Message.NO_ROAD]
     if road_dummy:
-        messages.append(MSG_ROAD_FAIL)
+        messages.append(Message.ROAD_DUMMY)
 
     # 3. DB에 도로망이 없으면 넣는다 (있으면 save_road가 건너뛴다)
     # DB에 도로망을 저장한다. 이미 있으면 건너뛰므로 매번 켜도 중복 저장되지 않는다
@@ -68,20 +66,21 @@ def prepare(repo, road_api, hospital_api):
     if not hospital_dummy:
         repo.save_hospitals(attach_nodes(rows, crossroad))
     else:
-        messages.append(MSG_HOSPITAL_FAIL)
         if repo.get_hospitals():
-            pass                                                   # 지난번에 저장한 병원을 쓴다
+            messages.append(Message.HOSPITAL_SAVED)                # 지난번에 저장한 병원을 쓴다
         elif rows:
-            repo.save_hospitals(attach_nodes(rows, crossroad))     # 더미 병원을 저장해서 쓴다
+            messages.append(Message.HOSPITAL_DUMMY)                # 더미 병원을 저장해서 쓴다
+            repo.save_hospitals(attach_nodes(rows, crossroad))
         else:
-            messages.append(MSG_NO_HOSPITAL)
+            messages.append(Message.NO_HOSPITAL)
             return None, messages
 
     # 5. 속도 API → 성공하면 저장, 실패하면 저장된 속도 (그것도 없으면 ShortestRoad가 제한 속도를 쓴다)
-    # 도로 속도 API를 부른다. 성공하면 DB에 저장한다 (같은 시각 속도를 또 저장하면 키 중복 오류가 나는 알려진 문제가 이 아래 save_speeds에 있다)
+    # 도로 속도 API를 부른다. 성공하면 DB에 저장한다 (같은 시각 속도가 이미 있으면 save_speeds가 다시 넣지 않는다, D-25)
     speeds, collected_at, speed_dummy = road_api.load_speeds()
     if speed_dummy:
-        messages.append(MSG_SPEED_FAIL)
+        # 저장된 속도가 있으면 그것으로, 없으면 제한 속도(가상 속도)로 계산한다
+        messages.append(Message.SPEED_SAVED if repo.get_latest_speeds() else Message.SPEED_DUMMY)
     else:
         repo.save_speeds(speeds, collected_at)
 
@@ -89,38 +88,63 @@ def prepare(repo, road_api, hospital_api):
     # DB에서 꺼낸 도로 목록과 가장 최근 속도로 그래프를 만든다. 속도가 없는 도로는 ShortestRoad가 제한 속도를 쓴다
     road = ShortestRoad(repo.get_links(), repo.get_latest_speeds())
 
-    # 2주차 화면(Ui)이 쓸 객체들을 사전 하나로 묶어 넘긴다
+    # 화면(Ui)이 쓸 객체들을 사전 하나로 묶어 넘긴다
+    hospital_search = HospitalSearch(repo)         # 지도 화면 검색과 과거 경로 화면이 같은 객체를 쓴다
     parts = {
         "repo": repo,
         "crossroad": crossroad,                    # FR-01 사고 지점 → 교차로
         "road": road,                              # FR-01 · 02 다익스트라, 병원 정렬, 경로
-        "hospital_search": HospitalSearch(repo),   # FR-05
+        "hospital_search": hospital_search,        # FR-05
         "save": Save(repo),                        # FR-03
-        "past_route": PastRouteManager(repo),      # FR-04
+        "past_route": PastRouteManager(repo, hospital_search),   # FR-04
+        "road_api": road_api,                      # D-22 60초마다 도로 속도 다시 받기
+        "hospital_api": hospital_api,              # D-22 60초마다 병상 다시 받기
     }
     return parts, messages
 
 
 def main():
-    # 시작 시각을 기록한다
-    start = time.time()
+    """창을 만들고 메인 화면을 띄운 뒤, 화면이 다 그려지면 데이터 준비를 시작한다 (설계서 3.1 · 3.2)"""
+   
+    root = tk.Tk()
+    root.title(Message.TITLE)
+    root.geometry("960x650")
+    root.resizable(False, False)
+    Message.root = root                    # 경고창 · 2초 안내를 띄울 창
+
     # 1. 프로그램 시작: traffic.db를 열고 테이블 7개를 만든다 (이미 있으면 그대로 둔다)
     repo = Repository("traffic.db")
-    parts, messages = prepare(repo, RoadApi(), HospitalApi())
+    state = {"parts": None}                # load가 만든 parts를 open_map이 쓴다
 
-    # 안내 문구 (2주차에 Message 창으로 바꾼다)
-    for message in messages:
-        print("[안내]", message)
-    if parts is None:
-        repo.close()
-        # 종료 번호 1 = 오류로 끝났다는 뜻
-        sys.exit(1)
+    def open_map():
+        """메인 화면을 누르면 StartUi가 부른다 (3.2): 지도 화면을 연다"""
+        Ui(root, state["parts"]).show()
 
-    print(f"시작 준비 완료: {time.time() - start:.1f}초 (기준 5초 이내)")
-    print("병원", len(repo.get_hospitals()), "곳 / 경로 계산에 들어가는 병원",
-          len(repo.get_hospitals_for_sort()), "곳 / 도로 속도", len(repo.get_latest_speeds()), "개")
+    start = StartUi(root, on_start=open_map)
+    start.show()
 
-    # 7. 지도 표시: 2주차에 StartUi → Ui를 띄우고 parts를 넘긴다
+    def load():
+        """2~6. 데이터 준비 → 안내를 경고창으로 하나씩 → 메인 화면 클릭 받기 (3.1)"""
+        begin = time.time()
+        parts, messages = prepare(repo, RoadApi(), HospitalApi())
+        state["parts"] = parts
+        print(f"시작 준비 완료: {time.time() - begin:.1f}초 (기준 5초 이내)")
+
+        def show_next(i):
+            if i < len(messages):
+                first, second = messages[i]
+                last = (i == len(messages) - 1)
+                # 마지막 안내이고 준비에 실패했으면 「닫기」를 누를 때 프로그램을 끝낸다
+                on_close = root.destroy if (last and parts is None) else (lambda: show_next(i + 1))
+                Message.show_alert(first, second, on_close=on_close)
+            elif parts is not None:
+                start.enable_click()       # 안내가 모두 닫히면 메인 화면 클릭을 받기 시작한다
+
+        show_next(0)
+
+    # 화면이 다 그려진 뒤 데이터 준비를 시작한다 (time.sleep을 쓰지 않는다)
+    root.after(100, load)
+    root.mainloop()
     repo.close()
 
 

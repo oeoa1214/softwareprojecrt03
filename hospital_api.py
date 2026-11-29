@@ -17,6 +17,7 @@ class HospitalApi:
         self.__base_url = base_url
         self.__key_path = key_path        # API 인증키 파일 (GitHub에 올리지 않음)
         self.__dummy_csv = dummy_csv      # API가 실패하면 쓰는 더미 병원 (EX-01)
+        self.last_error = None            # 마지막 API 실패 이유 (성공하면 None). 테스트 · 출력에서 원인을 바로 본다
 
     def load_hospitals(self):
         """대구 응급의료기관을 받는다 (시작 흐름도 4).
@@ -34,9 +35,12 @@ class HospitalApi:
             # 받았는데 병원이 0곳이면 실패로 보고 더미를 쓴다
             if not rows:
                 raise ValueError("병원 응답이 비어 있음")
+            self.last_error = None
             return rows, False
         # 인터넷 오류 / 결과 코드 이상 / 태그 없음 / XML 모양 깨짐 -> 더미 병원으로 대신한다 (EX-01)
-        except (OSError, ValueError, KeyError, ET.ParseError):
+        except (OSError, ValueError, KeyError, ET.ParseError) as e:
+            # 실패 이유를 버리지 않고 남겨 둔다 (예외 이름: 내용). 인증키는 들어가지 않는다
+            self.last_error = f"{type(e).__name__}: {e}"
             return self.__read_dummy(), True
 
     def make_hospitals(self, list_xml, beds_xml):
@@ -74,6 +78,10 @@ class HospitalApi:
         # 결과 코드가 00이 아니면 키 오류·사용 한도 초과 등이므로 실패로 본다
         if code is not None and code != "00":
             raise ValueError(root.findtext(".//resultMsg") or "API 오류")
+        # 공공데이터포털이 인증키 오류 · 호출 한도 초과 때 주는 응답은 resultCode 대신 returnReasonCode가 있다
+        reason = root.findtext(".//returnReasonCode")
+        if reason is not None and reason != "00":
+            raise ValueError(f"{root.findtext('.//returnAuthMsg') or 'API 오류'} (코드 {reason})")
         # <item> 태그(병원 한 곳)를 전부 모아 목록으로 돌려준다
         return list(root.iter("item"))
 

@@ -38,7 +38,6 @@ class Crossroad:
         #🌠 딕셔너리의 키  
             key = self.__cell(n_lat, n_lon)
 #⭐setdefault: key가 없으면 기본값을 추가한다.  key가 있으면 아무일도 하지 않는다.    
-#       #🌠 
             self.__grid.setdefault(key, []).append((node_id, n_lat, n_lon))
         # 대구 범위: 행정동 경계선 (계획서 EX-04 · EX-05 기준)
         #🌠생성자에서 대구 경계선인 rings를 jason에서 가져온다.

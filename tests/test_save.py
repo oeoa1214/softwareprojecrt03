@@ -67,6 +67,18 @@ def test_recommended_flag(setup):
     assert flags == {first: True, second: False}
 
 
+def test_recommended_needs_bed(setup):
+    """맨 앞 병원을 골라도 그 병원에 병상이 없으면(병상 있는 병원이 하나도 없음) 추천 False (설계서 3.11)"""
+    repo, path, results, road = setup
+    no_bed = [(r[0], r[1], 0) + tuple(r[3:]) for r in results]
+    route_id = Save(repo).save_route(*ACC, no_bed, no_bed[0][0], road.make_route(5))
+    repo.close()
+    con = duckdb.connect(path)
+    flag = con.execute("SELECT is_recommended FROM route_result WHERE route_id = ?", [route_id]).fetchone()[0]
+    con.close()
+    assert flag is False
+
+
 def test_TE18_no_hospital_selected(setup):
     """TE-18 · EX-11: 병원을 고르지 않고 저장하면 -1, 아무것도 저장하지 않는다"""
     repo, path, results, road = setup

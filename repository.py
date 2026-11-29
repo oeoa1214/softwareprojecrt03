@@ -159,11 +159,19 @@ class Repository:
         speeds = [(link_id:int, speed_kmh), ...]   같은 번호는 한 번만 (평균은 RoadApi가 미리 낸다)
         collected_at = 속도를 잰 시간 (datetime)
         link 테이블에 있는 번호만 저장한다 (없는 번호는 외래키 오류가 나므로 뺀다).
-        반환: 저장한 개수"""
+        같은 collected_at이 이미 저장돼 있으면 아무것도 넣지 않는다.
+        반환: 저장한 개수 (이미 있던 시각이면 0)"""
         # link 표에 있는 도로 번호만 저장한다. 없는 번호를 넣으면 외래키(REFERENCES) 오류가 난다 (속도 API에는 우리 link.csv에 없는 번호 82개가 있다)
         known = {r[0] for r in self.__con.execute("SELECT link_id FROM link").fetchall()}
         rows = [(str(link_id), collected_at, float(speed))
                 for link_id, speed in speeds if str(link_id) in known]
+        # 같은 시각(collected_at)의 속도가 이미 있으면 같은 자료이므로 다시 넣지 않고 0을 돌려준다.
+        # API가 새 속도를 내기 전에 다시 받으면(프로그램을 다시 켜거나 60초 갱신) 같은 시각(ATMS_TM)이 또 온다.
+        # 그대로 넣으면 기본키 (link_id, collected_at)가 겹쳐 오류가 나고 시작이 멈춘다 (D-25)
+        already = self.__con.execute(
+            "SELECT COUNT(*) FROM link_speed WHERE collected_at = ?", [collected_at]).fetchone()[0]
+        if already > 0:
+            return 0
         self.__con.begin()
         try:
             self.__insert_many("link_speed", ["link_id", "collected_at", "speed_kmh"], rows)
@@ -265,10 +273,11 @@ class Repository:
             self.__con.rollback()
             return None
 
-    def search_routes(self, route_id=None, hospital_name=None, date=None):
-        """저장된 경로를 찾는다 (FR-04 7~10). 넣은 조건만 쓰고, 아무것도 안 넣으면 전체.
-        route_id = 식별 번호(int) / hospital_name = 병원 명 / date = "2026-11-09" 형식 글자
-        반환: [(route_id, calculated_at, hospital_name, beds, eta_minutes, distance_m, node_count), ...]
+    def search_routes(self, route_id=None, hospital_name=None, year=None, month=None, day=None):
+        """저장된 경로를 찾는다 (FR-04 7~10, 설계서 3.14 · 3.15). 넣은 조건만 쓰고, 아무것도 안 넣으면 전체.
+        route_id = 식별 번호(int) / hospital_name = 병원 명 / year · month · day = 저장 날짜의 연 · 월 · 일(int)
+        날짜는 칸마다 따로 받는다. 빈칸(None)인 칸은 조건에서 뺀다 (예: 2026 / 11 / 빈칸 → 2026년 11월 전체)
+        반환: [(route_id, calculated_at, hospital_name, beds, eta_minutes, distance_m, node_count), ...] 최근 저장이 위
         입력이 맞는 형식인지는 확인하지 않는다 (PastRouteManager가 한다)."""
         # 세 표(route_result, accident_point, hospital)를 JOIN으로 이어 병원 이름까지 한 번에 가져온다. WHERE 1 = 1은 아래에서 AND 조건을 편하게 이어 붙이려는 관용구다
         sql = """SELECT r.route_id, r.calculated_at, h.name, r.beds,
@@ -285,11 +294,18 @@ class Repository:
         if hospital_name is not None:
             sql += " AND h.name = ?"
             params.append(hospital_name)
-        if date is not None:
-            sql += " AND CAST(r.calculated_at AS DATE) = CAST(? AS DATE)"
-            params.append(date)
-        # 식별 번호 순서로 정렬한다
-        sql += " ORDER BY r.route_id"
+        # 날짜는 연 · 월 · 일을 따로 비교한다. year() · month() · day()는 DuckDB가 TIMESTAMP에서 그 부분만 꺼내는 함수다
+        if year is not None:
+            sql += " AND year(r.calculated_at) = ?"
+            params.append(year)
+        if month is not None:
+            sql += " AND month(r.calculated_at) = ?"
+            params.append(month)
+        if day is not None:
+            sql += " AND day(r.calculated_at) = ?"
+            params.append(day)
+        # 최근에 저장한 기록이 위에 오게 저장 시각의 내림차순으로 정렬한다 (설계서 3.14, TE-16)
+        sql += " ORDER BY r.calculated_at DESC"
         return self.__con.execute(sql, params).fetchall()
 
     def delete_route(self, route_id):

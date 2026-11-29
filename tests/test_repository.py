@@ -92,7 +92,7 @@ def test_TE25_real_node_link_saved(tmp_path):
     saved_links = r.get_links()
     print("교차로", len(saved_nodes), "개 / 도로", len(saved_links), "개 저장")
     assert len(saved_nodes) == len(nodes) == 28441
-    assert len(saved_links) == len(links) == 40914
+    assert len(saved_links) == len(links) == 40915   # 원래 40,914 + 경북대병원 가상 도로 1줄 (D-28)
     assert set(saved_nodes) == set(nodes)
     assert set(saved_links) == set(links)
     r.close()
@@ -163,6 +163,14 @@ def test_latest_speeds_only(repo):
     repo.save_speeds([(101, 30.0), (102, 40.0)], datetime(2026, 11, 16, 11, 45))
     repo.save_speeds([(101, 45.0)], datetime(2026, 11, 17, 9, 0))
     assert repo.get_latest_speeds() == [(101, 45.0)]
+
+
+def test_same_time_not_saved_twice(repo):
+    """같은 시각의 속도를 또 저장하면 오류 없이 0개 저장, 처음 값이 그대로 남는다 (D-25, 다시 켰을 때)"""
+    t = datetime(2026, 11, 16, 11, 45)
+    assert repo.save_speeds([(101, 30.0), (102, 40.0)], t) == 2
+    assert repo.save_speeds([(101, 30.0), (102, 40.0)], t) == 0
+    assert sorted(repo.get_latest_speeds()) == [(101, 30.0), (102, 40.0)]
 
 
 def test_latest_speeds_empty(repo):
@@ -244,15 +252,20 @@ def test_TE23_save_route_failure_leaves_nothing(tmp_path):
 
 
 def test_TE26_search_by_id_name_date(repo):
-    """TE-26: 식별 번호, 병원 명, 날짜로 검색하면 맞는 기록만 나온다"""
+    """TE-26: 식별 번호, 병원 명, 연 · 월 · 일로 검색하면 맞는 기록만 나오고, 최근 저장이 위에 온다"""
     repo.save_hospitals([H1, H2])
     id1 = save_sample_route(repo, "A0001", datetime(2026, 11, 9, 10, 0))
     id2 = save_sample_route(repo, "A0002", datetime(2026, 11, 10, 15, 30))
-    assert [r[0] for r in repo.search_routes()] == [id1, id2]                        # 전체
-    assert [r[0] for r in repo.search_routes(route_id=id2)] == [id2]                 # 식별 번호
-    assert [r[0] for r in repo.search_routes(hospital_name="경북대병원")] == [id1]    # 병원 명
-    assert [r[0] for r in repo.search_routes(date="2026-11-10")] == [id2]            # 날짜
-    assert repo.search_routes(date="2026-11-11") == []                               # 없는 날짜
+    id3 = save_sample_route(repo, "A0001", datetime(2026, 10, 30, 9, 0))
+    assert [r[0] for r in repo.search_routes()] == [id2, id1, id3]                       # 전체 (최근 저장이 위)
+    assert [r[0] for r in repo.search_routes(route_id=id2)] == [id2]                     # 식별 번호
+    assert [r[0] for r in repo.search_routes(hospital_name="경북대병원")] == [id1, id3]   # 병원 명
+    assert [r[0] for r in repo.search_routes(year=2026, month=11, day=10)] == [id2]      # 연 · 월 · 일
+    assert [r[0] for r in repo.search_routes(year=2026, month=11)] == [id2, id1]         # 연 · 월만 (일 빈칸)
+    assert [r[0] for r in repo.search_routes(year=2026)] == [id2, id1, id3]              # 연만
+    assert [r[0] for r in repo.search_routes(month=10)] == [id3]                         # 월만
+    assert repo.search_routes(year=2026, month=11, day=11) == []                         # 없는 날짜
+    assert [r[0] for r in repo.search_routes(hospital_name="경북대병원", month=11)] == [id1]  # 섞어서                            # 없는 날짜
 
 
 def test_TE27_delete_route(tmp_path):

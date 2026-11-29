@@ -57,5 +57,57 @@ def test_part_of_name_is_not_found(search):
     assert search.search("경북대") is None
 
 
+# ---- 2주차: 띄어쓰기 무시 · 줄임말(find_alias) · 추천 목록(suggest) (설계서 3.8) ----
+# 줄임말 표는 실제 병원 이름 기준이라, 실제 이름을 가진 가짜 병원 3곳으로 따로 만든다
+R1 = ("B0001", "경북대학교병원", 35.8700, 128.6050, 5, "대구 중구 동덕로 130", "053-200-5114", 3)
+R2 = ("B0002", "대구가톨릭대학교병원", 35.8650, 128.5930, 2, "대구 남구 두류공원로 17길 33", "053-650-4114", 1)
+R3 = ("B0003", "대구가톨릭대학교칠곡가톨릭병원", 35.8700, 128.5800, 3, "대구 북구 칠곡중앙대로 316", "053-320-2114", 0)
+
+
+@pytest.fixture
+def real(tmp_path):
+    """실제 이름의 병원 3곳을 넣은 임시 DB로 HospitalSearch를 만든다"""
+    repo = Repository(str(tmp_path / "r.db"))
+    dummy_node = os.path.join(DATA, "dummy_node.csv")
+    dummy_link = os.path.join(DATA, "dummy_link.csv")
+    nodes, links, _ = RoadApi(dummy_node, dummy_link, dummy_node, dummy_link).load_node_link()
+    repo.save_road(nodes, links)
+    repo.save_hospitals([R1, R2, R3])
+    yield HospitalSearch(repo)
+    repo.close()
+
+
+def test_3_8_spaces_ignored(real):
+    """띄어 써도 정식 이름으로 찾는다 ('경북 대학교 병원' → 경북대학교병원)"""
+    assert real.search("경북 대학교 병원") == R1
+    assert real.search("경북대학교병원") == R1
+
+
+def test_3_8_alias_found(real):
+    """줄임말이면 정식 이름을 알려 준다 (쓰려던 건가요?). 띄어쓰기도 무시"""
+    assert real.search("경대병원") is None                    # 정확한 이름은 아니므로 search는 None
+    assert real.find_alias("경대병원") == "경북대학교병원"
+    assert real.find_alias("경북 대병원") == "경북대학교병원"
+    assert real.find_alias("칠곡가톨릭병원") == "대구가톨릭대학교칠곡가톨릭병원"
+
+
+def test_3_8_alias_not_found(real):
+    """표에 없는 이름 · DB에 없는 병원의 줄임말 · 빈 입력은 None (음, 이 병원은 …)"""
+    assert real.find_alias("서울대병원") is None
+    assert real.find_alias("파티마") is None                  # 표에는 있지만 이 DB에 대구파티마병원이 없음
+    assert real.find_alias("") is None
+    assert real.find_alias(None) is None
+
+
+def test_3_8_suggest(real):
+    """띄어쓰기를 뺀 3글자 이상이면 그 글자가 든 이름을 가나다순으로, 아니면 []"""
+    both = ["대구가톨릭대학교병원", "대구가톨릭대학교칠곡가톨릭병원"]
+    assert real.suggest("대구가") == both
+    assert real.suggest("대 구 가") == both                   # 띄어쓰기를 빼면 3글자
+    assert real.suggest("대구") == []                         # 2글자
+    assert real.suggest("서울대") == []                       # 든 이름 없음
+    assert real.suggest(None) == []
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
