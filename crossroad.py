@@ -26,12 +26,15 @@ class Crossroad:
     CELL_LON = 0.0034   # 경도 0.0034도 = 대구에서 약 307m
 #⭐ 생성자 역할: 전체 교차로를 격자별로 분류하여 딕셔너리에 저장하는 것
     def __init__(self, nodes, boundary_path=BOUNDARY_PATH):
-        """nodes = [(node_id:int, lat:float, lon:float), ...]  
-        boundary_path = 대구 경계선 파일. 안 넣으면 data/daegu_boundary.json"""
-#⭐nodes: DB에서 가져온 전체 교차로 데이터의 목록
+        """boundary_path = 대구 경계선 파일. 안 넣으면 data/daegu_boundary.json"""
+#🌙nodes: DB에서 가져온 전체 교차로 튜플을 다음 리스트
+#[
+#    (101, 35.8691, 128.5941),
+#    (102, 35.8702, 128.5952),
+#]
         self.__nodes = nodes
         #그리드: 교차로마다 칸 키를 계산해 같은 칸끼리 한 목록에 넣는다 (시작할 때 한 번)
-#⭐self.__grid: 그리드 딕셔너리이름(튜플을 Key로 하고, 리스트를 Value로 하는 딕셔너리)      
+#🌙self.__grid: 그리드 딕셔너리이름(튜플을 Key로 하고, 리스트를 Value로 하는 딕셔너리)      
         self.__grid = {}
         #🌠모든 교차로를 하나씩 가져와서 _cell()함수를 호출
         for node_id, n_lat, n_lon in nodes:

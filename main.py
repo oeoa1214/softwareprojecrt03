@@ -22,11 +22,9 @@ from page_tinker.message import Message
 from page_tinker.start_ui import StartUi
 from page_tinker.ui import Ui
 
-
+#🌙병원을 교차로로 이동하는 함수 
 def attach_nodes(rows, crossroad):
-    """병원마다 가장 가까운 교차로 번호(node_id)를 붙인다 (흐름도 4 「가장 가까운 교차로 연결」).
-    find_crossroad를 그대로 쓴다: 대구 밖(-1)이거나 300m 안에 교차로가 없으면(-2) None → 경로 계산에서 빠진다.
-    (11/18 확인: 실제 병원 25곳 모두 189m 안이라 전부 연결된다)"""
+    #⭐rows: api에서 가져온 병원 전체 데이터 🌠(hpid, name, lat, lon, node_id, addr, tel, beds)
     result = []
     # 병원은 지도에는 진짜 위치로 두고, 경로 계산용으로만 가장 가까운 교차로 번호를 붙인다
     for hpid, name, lat, lon, node_id, addr, tel, beds in rows:
@@ -34,33 +32,29 @@ def attach_nodes(rows, crossroad):
         node = crossroad.find_crossroad(lat, lon)
         # -1(대구 밖) 또는 -2(300m 밖)이면 None으로 두어 경로 계산에서 뺀다
         result.append((hpid, name, lat, lon, None if node in (-1, -2) else node, addr, tel, beds))
-    return result
+    #⭐ result: 교차로 번호를 붙이고 DB에 저장함   
+    return result #🌠(병원ID, 이름, 위도, 경도, 교차로ID, 주소, 전화번호, 병상수)
 
-
+#🌙 프로그램 시작 시 필요한 데이터를 수집·가공·저장하고, 그리드와 다익스트라를 사용할 수 있도록 객체를 준비하는 함수
 def prepare(repo, road_api, hospital_api):
-    """흐름도 2~6번: 데이터를 준비하고 화면이 쓸 객체를 만든다.
-    반환: (parts, messages)
-      parts = 화면이 쓸 객체 묶음(dict), 종료해야 하면 None
-      messages = 화면에 차례대로 띄울 안내 문구 목록 [(첫 문장, 둘째 문장), ...] (Message 상수)"""
-    # 화면에 띄울 안내 문구를 순서대로 모은다 (load가 경고창으로 하나씩 띄운다)
+    #⭐ message 경고 문구 튜플을 넣는 리스트
     messages = []
 
-    # 2. 도로망 CSV를 읽는다. 못 읽으면 RoadApi가 더미 CSV를 읽는다 (EX-03). 더미도 없으면 안내 후 종료
+    #도로망 CSV를 못 읽으면 RoadApi가 더미 CSV를 읽는다  더미도 없으면 안내 후 종료
     try:
-        # RoadApi.load_node_link: (교차로, 도로, 더미 여부)를 돌려받는다
+        #🌠 csv에서 교차로, 간선, 더비 여부를 가져온다.
         nodes, links, road_dummy = road_api.load_node_link()
     except (OSError, ValueError, KeyError, csv.Error):
         return None, [Message.NO_ROAD]
     if road_dummy:
         messages.append(Message.ROAD_DUMMY)
 
-    # 3. DB에 도로망이 없으면 넣는다 (있으면 save_road가 건너뛴다)
-    # DB에 도로망을 저장한다. 이미 있으면 건너뛰므로 매번 켜도 중복 저장되지 않는다
+    #⭐ DB에 CSV에서 가져온 교차로 28,441개와 도로 구간 40,914개의 정보 저장
     repo.save_road(nodes, links)
-    # DB의 교차로 전체(번호, 위도, 경도)로 Crossroad를 만든다
+    #⭐DB에서 교차로 전체(번호, 위도, 경도)로 Crossroad 객체 선언-> 🌠생성자 호출
     crossroad = Crossroad(repo.get_crossroad_points())
 
-    # 4. 병원 API → 실패하면 ① DB에 저장된 병원 ② 더미 병원 파일 ③ 둘 다 없으면 안내 후 종료 (D-8)
+    #🌠 병원 api에서 병원 정보는 rows에 가고 검사는 hospital_dummy에서한다
     # 병원 API를 부른다. 실패하면 hospital_dummy가 True가 된다
     rows, hospital_dummy = hospital_api.load_hospitals()
     if not hospital_dummy:
@@ -74,9 +68,8 @@ def prepare(repo, road_api, hospital_api):
         else:
             messages.append(Message.NO_HOSPITAL)
             return None, messages
-
-    # 5. 속도 API → 성공하면 저장, 실패하면 저장된 속도 (그것도 없으면 ShortestRoad가 제한 속도를 쓴다)
-    # 도로 속도 API를 부른다. 성공하면 DB에 저장한다 (같은 시각 속도가 이미 있으면 save_speeds가 다시 넣지 않는다, D-25)
+    #🌠 속도 api에서 속도 정보는 speeds에 가고 검사는 speed_dummy에서한다
+    # 도로 속도 API를 부른다. 성공하면 DB에 저장한다 (같은 시각 속도가 이미 있으면 save_speeds가 다시 넣지 않는다)
     speeds, collected_at, speed_dummy = road_api.load_speeds()
     if speed_dummy:
         # 저장된 속도가 있으면 그것으로, 없으면 제한 속도(가상 속도)로 계산한다
@@ -84,8 +77,8 @@ def prepare(repo, road_api, hospital_api):
     else:
         repo.save_speeds(speeds, collected_at)
 
-    # 6. 그래프를 만들고 가중치(통행 시간)를 계산한다
     # DB에서 꺼낸 도로 목록과 가장 최근 속도로 그래프를 만든다. 속도가 없는 도로는 ShortestRoad가 제한 속도를 쓴다
+    
     road = ShortestRoad(repo.get_links(), repo.get_latest_speeds())
 
     # 화면(Ui)이 쓸 객체들을 사전 하나로 묶어 넘긴다
@@ -102,29 +95,29 @@ def prepare(repo, road_api, hospital_api):
     }
     return parts, messages
 
-
+#🌙프로그램 전체의 시작부터 종료까지 실행 흐름을 관리하는 함수
 def main():
-    """창을 만들고 메인 화면을 띄운 뒤, 화면이 다 그려지면 데이터 준비를 시작한다 (설계서 3.1 · 3.2)"""
-   
-    root = tk.Tk()
-    root.title(Message.TITLE)
-    root.geometry("960x650")
-    root.resizable(False, False)
-    Message.root = root                    # 경고창 · 2초 안내를 띄울 창
+    
+    #⭐ root는 Tkinter 프로그램의 기본 창 객체를 저장하는 변수 
+    root = tk.Tk()#🌠 기본창
+    root.title(Message.TITLE)#🌠 제목
+    root.geometry("960x650")#🌠 창크기
+    root.resizable(False, False)#🌠 창크기 고정
+    Message.root = root          # 경고창 · 2초 안내를 띄울 창
 
     # 1. 프로그램 시작: traffic.db를 열고 테이블 7개를 만든다 (이미 있으면 그대로 둔다)
     repo = Repository("traffic.db")
     state = {"parts": None}                # load가 만든 parts를 open_map이 쓴다
 
     def open_map():
-        """메인 화면을 누르면 StartUi가 부른다 (3.2): 지도 화면을 연다"""
+        """메인 화면을 누르면 StartUi가 부른다 지도 화면을 연다"""
         Ui(root, state["parts"]).show()
 
     start = StartUi(root, on_start=open_map)
     start.show()
 
     def load():
-        """2~6. 데이터 준비 → 안내를 경고창으로 하나씩 → 메인 화면 클릭 받기 (3.1)"""
+        """2~6. 데이터 준비 → 안내를 경고창으로 하나씩 → 메인 화면 클릭 받기 """
         begin = time.time()
         parts, messages = prepare(repo, RoadApi(), HospitalApi())
         state["parts"] = parts

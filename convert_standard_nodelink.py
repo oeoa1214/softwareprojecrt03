@@ -35,7 +35,7 @@ def pick(names, candidates):
             return c
     return None
 
-
+#⭐ shapefile.Reader(): 모양 파일 데이터 읽기
 def open_shp(path):
     return shapefile.Reader(path, encoding="cp949")          # 한글이 깨지면 encoding="utf-8"
 
