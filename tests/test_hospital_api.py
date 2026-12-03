@@ -6,7 +6,7 @@ PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, PROJECT)
 
 import pytest
-from hospital_api import HospitalApi
+from service.hospital_api import HospitalApi
 
 DATA = os.path.join(PROJECT, "data")
 KEY = os.path.join(PROJECT, "api_key.txt")
@@ -76,7 +76,7 @@ def test_last_error_kept_when_api_fails(tmp_path):
 #⭐ test_TE01_saved_response_to_db: 저장 부분: 11/17에 받은 실제 응답 → hospital 테이블에 25곳 저장, 병상 정보 20곳
 @pytest.mark.skipif(not os.path.exists(LIST_FILE), reason="저장한 실제 응답이 없음")
 def test_TE01_saved_response_to_db(tmp_path):
-    from repository import Repository
+    from repository.repository import Repository
     with open(LIST_FILE, "rb") as f:
         list_xml = f.read()
     with open(BEDS_FILE, "rb") as f:

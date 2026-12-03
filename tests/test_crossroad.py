@@ -1,6 +1,6 @@
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from crossroad import Crossroad
+from service.crossroad import Crossroad
 
 M_PER_DEG_LAT = 6371000 * math.pi / 180      # 위도 1도 = 약 111,195m
 

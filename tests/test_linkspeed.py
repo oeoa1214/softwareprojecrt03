@@ -1,7 +1,7 @@
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from check_linkspeed import read_speeds, compare_ids
-from shortest_road import ShortestRoad
+from tools.check_linkspeed import read_speeds, compare_ids
+from service.shortest_road import ShortestRoad
 
 
 #⭐ _write: 속도 항목으로 임시 linkspeed.json을 만들고 경로를 돌려주는 함수

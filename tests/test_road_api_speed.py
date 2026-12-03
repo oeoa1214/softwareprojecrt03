@@ -8,7 +8,7 @@ PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, PROJECT)
 
 import pytest
-from road_api import RoadApi
+from service.road_api import RoadApi
 
 DATA = os.path.join(PROJECT, "data")
 KEY = os.path.join(PROJECT, "api_key.txt")
@@ -60,7 +60,7 @@ def test_real_response_file_no_duplicates():
 # ================================================================
 #⭐ test_TE03_speeds_saved_to_db: 저장 부분: 실제 응답의 속도가 link_speed 테이블에 저장된다 (link.csv에 있는 4723개)
 def test_TE03_speeds_saved_to_db(tmp_path):
-    from repository import Repository
+    from repository.repository import Repository
     nodes, links, _ = road_api().load_node_link()
     repo = Repository(str(tmp_path / "t.db"))
     repo.save_road(nodes, links)

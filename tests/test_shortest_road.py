@@ -1,8 +1,8 @@
 import heapq, os, sys
 import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from shortest_road import ShortestRoad
-from road_api import RoadApi
+from service.shortest_road import ShortestRoad
+from service.road_api import RoadApi
 
 S, A, B, C, H1, H2, H3 = 1, 2, 3, 4, 5, 6, 7
 # 36km/h = 10m/s 이므로 길이(m) = 시간(초) x 10

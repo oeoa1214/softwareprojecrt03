@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageTk
 from page_tinker.message import Message
 from page_tinker.past_route_ui import PastRouteUi
 from page_tinker.style import COLOR, DISPLAY_NAME, FONT, IMAGE_DIR
-from shortest_road import ShortestRoad
+from service.shortest_road import ShortestRoad
 
 # 대구 경계선 파일 (crossroad.py가 쓰는 파일과 같음)
 BOUNDARY_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),

@@ -5,9 +5,9 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # 프로젝트 폴더
 sys.path.insert(0, ROOT)
-from repository import Repository
-from crossroad import Crossroad
-from shortest_road import ShortestRoad
+from repository.repository import Repository
+from service.crossroad import Crossroad
+from service.shortest_road import ShortestRoad
 
 N_RUN = 10                                    # 사고 지점을 바꿔 가며 10번
 LIMIT = 3                                     # 성능 목표: 사고 지점 클릭 후 3초 이내

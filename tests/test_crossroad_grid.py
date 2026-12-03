@@ -1,7 +1,7 @@
 import csv, os, random, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from crossroad import Crossroad
+from service.crossroad import Crossroad
 
 # 실제 대구 교차로 28,441개
 NODES = []

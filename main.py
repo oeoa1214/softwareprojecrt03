@@ -8,14 +8,14 @@ import time
 import tkinter as tk
 
 
-from repository import Repository
-from road_api import RoadApi
-from hospital_api import HospitalApi
-from crossroad import Crossroad
-from shortest_road import ShortestRoad
-from hospital_search import HospitalSearch
-from save import Save
-from past_route_manager import PastRouteManager
+from repository.repository import Repository
+from service.road_api import RoadApi
+from service.hospital_api import HospitalApi
+from service.crossroad import Crossroad
+from service.shortest_road import ShortestRoad
+from service.hospital_search import HospitalSearch
+from service.save import Save
+from service.past_route_manager import PastRouteManager
 # 화면: 안내 문구 · 경고창(Message), 메인 화면(StartUi), 지도 화면(Ui)
 from page_tinker.message import Message
 from page_tinker.start_ui import StartUi

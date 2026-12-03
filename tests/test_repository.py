@@ -8,9 +8,9 @@ sys.path.insert(0, PROJECT)
 
 import duckdb
 import pytest
-from repository import Repository
-from road_api import RoadApi
-from crossroad import Crossroad
+from repository.repository import Repository
+from service.road_api import RoadApi
+from service.crossroad import Crossroad
 
 DATA = os.path.join(PROJECT, "data")
 EXPECTED = {"node", "link", "link_speed", "hospital",

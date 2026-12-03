@@ -9,8 +9,8 @@ sys.path.insert(0, PROJECT)
 import pytest
 from main import prepare
 from page_tinker.message import Message
-from repository import Repository
-from road_api import RoadApi
+from repository.repository import Repository
+from service.road_api import RoadApi
 
 DATA = os.path.join(PROJECT, "data")
 DN = os.path.join(DATA, "dummy_node.csv")

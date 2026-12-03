@@ -3,12 +3,12 @@
 import json
 # math: 하버사인 거리 계산에 sin, cos, asin, sqrt, radians를 쓴다
 import math
-# os: 이 파일(crossroad.py)이 있는 폴더를 찾아 data 폴더 경로를 만든다
+# os: 이 파일(crossroad.py)이 있는 service 폴더의 한 칸 위(프로젝트 폴더)를 찾아 data 폴더 경로를 만든다
 import os
 
-# 대구 경계선 파일 (행정동 142개의 바깥선, 군위군 제외). crossroad.py 옆 data 폴더에 있다.
+# 대구 경계선 파일 (행정동 142개의 바깥선, 군위군 제외). 프로젝트 폴더의 data 폴더에 있다.
 #⭐ BOUNDARY_PATH: 현재 파일의 위치를 기준으로 만든 대구 경계선 JSON 파일 경로
-BOUNDARY_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "daegu_boundary.json")
+BOUNDARY_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "daegu_boundary.json")
 
 
 class Crossroad:

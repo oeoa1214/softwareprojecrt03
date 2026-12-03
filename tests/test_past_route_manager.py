@@ -7,10 +7,10 @@ PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, PROJECT)
 
 import pytest
-from past_route_manager import PastRouteManager
-from hospital_search import HospitalSearch
-from repository import Repository
-from road_api import RoadApi
+from service.past_route_manager import PastRouteManager
+from service.hospital_search import HospitalSearch
+from repository.repository import Repository
+from service.road_api import RoadApi
 
 DATA = os.path.join(PROJECT, "data")
 

@@ -3,8 +3,12 @@ import json
 import os
 import random
 
-from road_api import RoadApi
-from shortest_road import ShortestRoad
+# 맨 위 폴더에서 py tools/파일이름.py로 실행해도 service 폴더를 찾도록 프로젝트 폴더를 경로에 넣는다
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from service.road_api import RoadApi
+from service.shortest_road import ShortestRoad
 
 
 #⭐ read_speeds: 속도 JSON에서 (link_id, km/h) 리스트 반환

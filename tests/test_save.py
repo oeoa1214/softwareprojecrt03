@@ -7,10 +7,10 @@ sys.path.insert(0, PROJECT)
 
 import duckdb
 import pytest
-from save import Save
-from repository import Repository
-from road_api import RoadApi
-from shortest_road import ShortestRoad
+from service.save import Save
+from repository.repository import Repository
+from service.road_api import RoadApi
+from service.shortest_road import ShortestRoad
 
 DATA = os.path.join(PROJECT, "data")
 

@@ -1,6 +1,10 @@
 import csv
 
-from hospital_api import HospitalApi
+# 맨 위 폴더에서 py tools/파일이름.py로 실행해도 service 폴더를 찾도록 프로젝트 폴더를 경로에 넣는다
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from service.hospital_api import HospitalApi
 
 with open("data/hospital_list_response.xml", "rb") as f:
     list_xml = f.read()
