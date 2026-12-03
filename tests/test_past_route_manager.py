@@ -20,10 +20,9 @@ H2 = ("A0002", "계명대동산병원", 35.8650, 128.5930, 2, "대구 중구 달
 H3 = ("A0003", "영남대학교병원", 35.8700, 128.5800, 3, "대구 남구 현충로 170", "053-623-8001", 2)  # 줄임말 확인용 (기록 없음)
 
 
+#⭐ setup: 더미 도로 + 가짜 병원 3곳 + 저장된 경로 3개
 @pytest.fixture
 def setup(tmp_path):
-    """더미 도로 + 가짜 병원 3곳 + 저장된 경로 3개
-    id1 = 11/9 경북대병원, id2 = 11/10 계명대동산병원, id3 = 10/30 경북대병원"""
     repo = Repository(str(tmp_path / "t.db"))
     dummy_node = os.path.join(DATA, "dummy_node.csv")
     dummy_link = os.path.join(DATA, "dummy_link.csv")
@@ -40,27 +39,28 @@ def setup(tmp_path):
     repo.close()
 
 
+#⭐ ids: 기록 줄 리스트에서 route_id만 뽑는 함수
 def ids(rows):
     return [r[0] for r in rows]
 
 
-# ================================================================ 화면 열기 (TE-16)
+# ================================================================ 화면 열기
+#⭐ test_TE16_all_when_empty_latest_first: 칸이 다 비어 있으면 전체 기록, 최근 저장이 위
 def test_TE16_all_when_empty_latest_first(setup):
-    """칸이 다 비어 있으면 전체 기록, 최근 저장이 위"""
     m, id1, id2, id3 = setup
     rows, notice = m.search("", "", "", "", "")
     assert (ids(rows), notice) == ([id2, id1, id3], None)
 
 
+#⭐ test_3_14_count: count는 DB에 남은 기록 수 (0이면 빈 목록 안내)
 def test_3_14_count(setup):
-    """count는 DB에 남은 기록 수 (0이면 빈 목록 안내)"""
     m, id1, id2, id3 = setup
     assert m.count() == 3
 
 
-# ================================================================ 검색 성공 (TE-26)
+# ================================================================ 검색 성공
+#⭐ test_TE26_by_each_box: 식별 번호 · 병원명 · 연 · 월 · 일 칸마다 맞는 기록만 나온다
 def test_TE26_by_each_box(setup):
-    """TE-26: 식별 번호 · 병원명 · 연 · 월 · 일 칸마다 맞는 기록만 나온다"""
     m, id1, id2, id3 = setup
     assert ids(m.search(str(id2), "", "", "", "")[0]) == [id2]                # 식별 번호
     assert ids(m.search("", "경북대병원", "", "", "")[0]) == [id1, id3]       # 병원명
@@ -69,52 +69,52 @@ def test_TE26_by_each_box(setup):
     assert ids(m.search("", "", "", "10", "")[0]) == [id3]                   # 월만
 
 
+#⭐ test_TE26_mixed: 섞어서 검색하면 친 칸의 조건에 모두 맞는 기록만
 def test_TE26_mixed(setup):
-    """TE-26: 섞어서 검색하면 친 칸의 조건에 모두 맞는 기록만"""
     m, id1, id2, id3 = setup
     assert ids(m.search("", "경북대병원", "2026", "11", "")[0]) == [id1]
     assert ids(m.search(str(id1), "계명대동산병원", "", "", "")[0]) == []
 
 
+#⭐ test_spaces_and_leading_zero: 앞뒤 빈칸은 지우고 001 · 05처럼 0이 붙어도 숫자로 읽는다. 병원명은 띄어 써도 찾는다
 def test_spaces_and_leading_zero(setup):
-    """앞뒤 빈칸은 지우고 001 · 05처럼 0이 붙어도 숫자로 읽는다. 병원명은 띄어 써도 찾는다"""
     m, id1, id2, id3 = setup
     assert ids(m.search(" 00" + str(id1) + " ", "", "", "", "")[0]) == [id1]
     assert ids(m.search("", "", "2026", "011", "09")[0]) == [id1]
     assert ids(m.search("", "계명대 동산병원", "", "", "")[0]) == [id2]
 
 
+#⭐ test_3_15_no_record: 형식은 맞는데 맞는 기록이 없으면 빈 목록, 문구 없음 (빈 목록 안내도 count로 안 뜸)
 def test_3_15_no_record(setup):
-    """형식은 맞는데 맞는 기록이 없으면 빈 목록, 문구 없음 (빈 목록 안내도 count로 안 뜸)"""
     m, id1, id2, id3 = setup
     assert m.search("", "", "2026", "11", "11") == ([], None)
     assert m.search("999", "", "", "", "") == ([], None)
     assert m.search("", "영남대학교병원", "", "", "") == ([], None)       # 있는 병원이지만 기록 없음
 
 
-# ================================================================ 병원명 확인 (TE-20 · 3.15)
+# ================================================================ 병원명 확인
+#⭐ test_TE20_invalid_name: 틀리거나 없는 이름이면 "invalid", 목록 빔
 def test_TE20_invalid_name(setup):
-    """TE-20: 틀리거나 없는 이름이면 "invalid", 목록 빔"""
     m, id1, id2, id3 = setup
     assert m.search("", "서울대병원", "", "", "") == ([], "invalid")
 
 
+#⭐ test_3_15_alias_guess: 줄임말이면 ("guess", 정식 이름), 목록 빔
 def test_3_15_alias_guess(setup):
-    """줄임말이면 ("guess", 정식 이름), 목록 빔"""
     m, id1, id2, id3 = setup
     assert m.search("", "영남대병원", "", "", "") == ([], ("guess", "영남대학교병원"))
 
 
+#⭐ test_3_15_suggest: 추천 목록은 HospitalSearch.suggest와 같다
 def test_3_15_suggest(setup):
-    """추천 목록은 HospitalSearch.suggest와 같다"""
     m, id1, id2, id3 = setup
     assert m.suggest("계명대") == ["계명대동산병원"]
     assert m.suggest("계명") == []
 
 
-# ================================================================ 삭제 (TE-27)
+# ================================================================ 삭제
+#⭐ test_TE27_delete: 삭제하면 그 기록만 지워지고 count가 줄어든다. 없는 번호는 False
 def test_TE27_delete(setup):
-    """TE-27: 삭제하면 그 기록만 지워지고 count가 줄어든다. 없는 번호는 False"""
     m, id1, id2, id3 = setup
     assert m.delete(id1) is True
     assert ids(m.search("", "", "", "", "")[0]) == [id2, id3]

@@ -1,12 +1,3 @@
-"""표준노드링크(SHP)에서 대구(군위 제외)만 잘라 data/node.csv, data/link.csv로 저장한다. (IF-003, AD-08)
-
-준비:  pip install pyshp pyproj
-사용:  python convert_standard_nodelink.py <MOCT_NODE.shp> <MOCT_LINK.shp>
-       (교통 API 응답과의 번호 대조는 check_linkspeed.py 로 한다)
-
-대구 거르기: 지역 번호 칸(STNL_REG)이 있으면 그 값(150~157)을 쓰고,
-             없으면 NODE_ID / LINK_ID 의 앞 3자리(150~157)를 쓴다.
-"""
 import argparse
 import csv
 import math
@@ -16,7 +7,7 @@ from collections import Counter
 import shapefile                    # pyshp
 from pyproj import Transformer
 
-# 칸 이름 후보 (대문자로 비교한다)
+# 열 이름 후보 (대문자로 비교한다)
 FIELD_NODE_ID = ("NODE_ID",)
 FIELD_NODE_NAME = ("NODE_NAME",)
 FIELD_REGION = ("STNL_REG",)
@@ -29,33 +20,37 @@ FIELD_MAX_SPD = ("MAX_SPD",)
 DAEGU_REGIONS = {str(c) for c in range(150, 158)}   # 150~157 (군위 제외)
 
 
+#⭐ pick: 후보 열 이름 중 파일에 있는 첫 번째 이름을 돌려주는 함수
 def pick(names, candidates):
     for c in candidates:
         if c in names:
             return c
     return None
 
-#⭐ shapefile.Reader(): 모양 파일 데이터 읽기
+#⭐ open_shp: SHP 파일을 여는 함수
+#🌠 shapefile.Reader(): 모양 파일 데이터 읽기
 def open_shp(path):
     return shapefile.Reader(path, encoding="cp949")          # 한글이 깨지면 encoding="utf-8"
 
 
+#⭐ field_names: SHP 파일의 열 이름을 대문자 리스트로 돌려주는 함수
 def field_names(reader):
     return [f[0].upper() for f in reader.fields[1:]]
 
 
+#⭐ region_of: 지역 번호(문자열). 지역 칸이 있으면 그 값, 없으면 번호의 앞 3자리
 def region_of(rec, f_reg, f_id):
-    """지역 번호(문자열). 지역 칸이 있으면 그 값, 없으면 번호의 앞 3자리"""
     if f_reg and str(rec[f_reg]).strip():
         return str(rec[f_reg]).strip()
     return str(rec[f_id]).strip()[:3]
 
 
+#⭐ meters: 도로 모양 좌표(미터 단위 EPSG:5186)를 이어 길이를 구한다. (LENGTH 칸이 없을 때만 사용)
 def meters(points):
-    """도로 모양 좌표(미터 단위 EPSG:5186)를 이어 길이를 구한다. (LENGTH 칸이 없을 때만 사용)"""
     return sum(math.dist(points[i], points[i + 1]) for i in range(len(points) - 1))
 
 
+#⭐ main: 명령줄로 받은 노드·링크 SHP를 대구만 잘라 CSV로 저장하는 함수
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("node_shp")

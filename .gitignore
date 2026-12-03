@@ -5,3 +5,4 @@ __pycache__/
 .pytest_cache/
 api_key.txt
 HangJeongDong_ver20260701.geojson
+코드_참조표.md

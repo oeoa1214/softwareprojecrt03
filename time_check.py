@@ -9,6 +9,7 @@ with open("data/node.csv", encoding="utf-8-sig") as f:
 
 c = Crossroad(nodes)
 
+#⭐ measure: 같은 위치로 find_crossroad를 times번 불러 한 번 평균 시간을 출력하는 함수
 def measure(lat, lon, times=50):
     start = time.perf_counter()          # 시작 시각
     for _ in range(times):

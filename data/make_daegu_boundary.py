@@ -1,14 +1,3 @@
-"""
-대구 경계 파일 만들기 (한 번만 실행)
-
-입력: 행정동 경계 GeoJSON (vuski/admdongkor, ver20260701)
-      https://raw.githubusercontent.com/vuski/admdongkor/master/ver20260701/HangJeongDong_ver20260701.geojson
-출력: data/daegu_boundary.json
-      대구광역시(군위군 제외) 행정동의 바깥 테두리 목록
-      {"source": ..., "rings": [ [[위도, 경도], [위도, 경도], ...], ... ]}
-
-실행: py make_daegu_boundary.py HangJeongDong_ver20260701.geojson
-"""
 import json
 import os
 import sys
@@ -16,6 +5,7 @@ import sys
 SRC_NAME = "vuski/admdongkor ver20260701 행정동 경계"
 
 
+#⭐ make: 행정동 GeoJSON에서 대구 경계선만 골라 daegu_boundary.json으로 저장하는 함수
 def make(geojson_path, out_path="data/daegu_boundary.json"):
     with open(geojson_path, encoding="utf-8") as f:
         data = json.load(f)

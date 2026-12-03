@@ -1,7 +1,4 @@
-"""HospitalSearch - 입력한 병원 명으로 병원 정보를 찾는다 (오은찬 담당, FR-05, 설계서 3.8 · 3.15).
-정확한 이름(띄어쓰기 무시) → 줄임말 맵핑 표 → 3글자 추천 목록을 맡는다."""
-
-# 줄임말 맵핑 표 (설계서 3.8 표). {줄임말: 정식 이름}, 줄임말은 띄어쓰기를 뺀 글자로 넣는다
+# 줄임말 맵핑 표. {줄임말: 정식 이름}, 줄임말은 띄어쓰기를 뺀 글자로 넣는다
 ALIAS = {
     "천주성삼병원": "(재)미리내천주성삼성직수도회천주성삼병원",
     "천주성삼": "(재)미리내천주성삼성직수도회천주성삼병원",
@@ -46,22 +43,18 @@ SUGGEST_MAX = 10   # 추천 목록은 최대 10개
 
 
 class HospitalSearch:
+    #⭐ __init__: 병원 검색 생성자 (repo = main에서 만든 Repository, 병원 이름 리스트를 처음에 한 번 받아 둠)
     def __init__(self, repo):
-        """repo = main에서 만든 Repository (DB 연결을 같이 쓴다)
-        병원 정식 이름 목록(__names)을 처음에 한 번 받아 둔다. 병원 이름은 실행 중에 바뀌지 않는다"""
         self.__repo = repo
         self.__names = [row[1] for row in repo.get_hospitals()]
 
+    #⭐ __key: 비교용 글자: 띄어쓰기를 모두 지운다 ('경북 대학교 병원' -> '경북대학교병원')
     @staticmethod
     def __key(text):
-        """비교용 글자: 띄어쓰기를 모두 지운다 ('경북 대학교 병원' -> '경북대학교병원')"""
         return text.replace(" ", "")
 
+    #⭐ search: 정확한 이름으로 병원을 찾는다
     def search(self, name_text):
-        """정확한 이름으로 병원을 찾는다 (FR-05 시퀀스 2~7, 11, 설계서 3.8).
-        띄어쓰기를 무시하고 정식 이름과 비교한다 ('경북 대학교 병원'도 찾음).
-        반환: 병원 한 줄 (hpid, name, lat, lon, node_id, addr, tel, beds)
-              정식 이름이 아니거나 빈 입력이면 None → 화면이 find_alias로 줄임말인지 본다"""
         if name_text is None:
             return None
         key = self.__key(name_text)
@@ -75,18 +68,16 @@ class HospitalSearch:
                 return self.__repo.find_hospital_by_name(name)
         return None
 
+    #⭐ find_alias: 줄임말 맵핑 표(ALIAS)에서 정식 이름을 찾는다 (「쓰려던 건가요?」)
     def find_alias(self, name_text):
-        """줄임말 맵핑 표(ALIAS)에서 정식 이름을 찾는다 (설계서 3.8 「쓰려던 건가요?」).
-        반환: 정식 이름 또는 None (표에 없거나, 지금 DB에 그 병원이 없으면 None)"""
         if name_text is None:
             return None
         name = ALIAS.get(self.__key(name_text))
         # 가상 병원 모드처럼 그 병원이 DB에 없으면 알려 줘도 찾을 수 없으므로 None
         return name if name in self.__names else None
 
+    #⭐ suggest: 병원 검색 추천 목록
     def suggest(self, name_text):
-        """병원 검색 추천 목록 (설계서 3.8).
-        반환: 띄어쓰기를 뺀 글자가 3글자 이상이면 그 글자가 든 정식 이름을 가나다순으로 최대 10개, 아니면 []"""
         if name_text is None:
             return []
         key = self.__key(name_text)

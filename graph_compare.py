@@ -1,6 +1,3 @@
-"""선형 탐색 vs 그리드: 교차로 수(100 · 1,000 · 10,000 · 100,000)에 따른 클릭 1번 시간 비교 그래프
-실행: py graph_compare.py   (matplotlib 필요: py -m pip install matplotlib)
-결과: 화면에 표가 찍히고, 같은 폴더에 graph_compare.png가 생긴다"""
 import math
 import random
 import time
@@ -17,8 +14,8 @@ COUNTS = [100, 1000, 10000, 100000]           # 비교할 교차로 수
 N_CLICK = 100                                 # 교차로 수마다 클릭 100번 평균
 
 
+#⭐ distance: 하버사인 거리(m) - crossroad.py의 __distance와 같은 식
 def distance(lat1, lon1, lat2, lon2):
-    """하버사인 거리(m) - crossroad.py의 __distance와 같은 식"""
     r = 6371000
     p1, p2 = math.radians(lat1), math.radians(lat2)
     dp = p2 - p1
@@ -27,13 +24,13 @@ def distance(lat1, lon1, lat2, lon2):
     return 2 * r * math.asin(math.sqrt(a))
 
 
+#⭐ cell: 칸 번호 (행, 열) - crossroad.py의 __cell과 같은 식
 def cell(lat, lon):
-    """칸 번호 (행, 열) - crossroad.py의 __cell과 같은 식"""
     return (int(lat // CELL_LAT), int(lon // CELL_LON))
 
 
+#⭐ linear_search: 수정 전: 모든 교차로와 거리를 잰다
 def linear_search(nodes, lat, lon):
-    """수정 전: 모든 교차로와 거리를 잰다"""
     best_id, best_dist = None, None
     for node_id, n_lat, n_lon in nodes:
         d = distance(lat, lon, n_lat, n_lon)
@@ -42,16 +39,16 @@ def linear_search(nodes, lat, lon):
     return best_id
 
 
+#⭐ make_grid: 수정 후 준비: 교차로를 칸 번호별로 담는다
 def make_grid(nodes):
-    """수정 후 준비: 교차로를 칸 번호별로 담는다"""
     grid = {}
     for node_id, n_lat, n_lon in nodes:
         grid.setdefault(cell(n_lat, n_lon), []).append((node_id, n_lat, n_lon))
     return grid
 
 
+#⭐ grid_search: 수정 후: 사고 지점 칸과 둘레 8칸의 교차로만 잰다
 def grid_search(grid, lat, lon):
-    """수정 후: 사고 지점 칸과 둘레 8칸의 교차로만 잰다"""
     best_id, best_dist = None, None
     row, col = cell(lat, lon)
     for dr in (-1, 0, 1):
@@ -63,8 +60,8 @@ def grid_search(grid, lat, lon):
     return best_id
 
 
+#⭐ average_ms: 클릭들을 한 번씩 넣고, 클릭 1번 평균 시간(ms)
 def average_ms(search, data, clicks):
-    """클릭들을 한 번씩 넣고, 클릭 1번 평균 시간(ms)"""
     start = time.perf_counter()
     for lat, lon in clicks:
         search(data, lat, lon)

@@ -1,6 +1,3 @@
-"""Ui - 지도 화면과 메뉴 화면 (UI/UX 설계서 3.3 ~ 3.13). 오은찬 담당.
-main.open_map()이 Ui(root, parts).show()로 띄운다.
-지도 화면 = 위 줄(☰ · 병원 검색) + [메뉴 칸 | 지도 칸(지도 + 병원 정보 띠)]"""
 import json
 import math
 import os
@@ -17,12 +14,12 @@ from page_tinker.past_route_ui import PastRouteUi
 from page_tinker.style import COLOR, DISPLAY_NAME, FONT, IMAGE_DIR
 from shortest_road import ShortestRoad
 
-# 대구 경계선 파일 (crossroad.py가 쓰는 파일과 같음, 3.10)
+# 대구 경계선 파일 (crossroad.py가 쓰는 파일과 같음)
 BOUNDARY_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                              "data", "daegu_boundary.json")
-DAEGU_CENTER = (35.8714, 128.6014)      # 처음 지도 가운데 (3.3)
+DAEGU_CENTER = (35.8714, 128.6014)      # 처음 지도 가운데
 
-# 병원 색 맵핑 표 (3.6). 표에 없는 병원(가상 병원 등)은 DEFAULT_ROUTE_COLOR
+# 병원 색 맵핑 표. 표에 없는 병원(가상 병원 등)은 DEFAULT_ROUTE_COLOR
 HCOLOR = {
     "(재)미리내천주성삼성직수도회천주성삼병원": "#ECD4DF",
     "MS재건병원": "#8E24AA",
@@ -51,40 +48,40 @@ HCOLOR = {
     "행복한병원": "#26A69A",
 }
 DEFAULT_ROUTE_COLOR = "#E86C25"
-# 선택한 병원 경로의 교통 상황 색 (D-29). 기준은 서울시 간선도로 소통 색 기준 (정체 15km/h 이하, 서행 15~25, 원활 25 이상)
+# 선택한 병원 경로의 교통 상황 색. 기준은 서울시 간선도로 소통 색 기준 (정체 15km/h 이하, 서행 15~25, 원활 25 이상)
 JAM_KMH = 15
 SLOW_KMH = 25
 TRAFFIC_COLOR = {"good": "#43A047", "slow": "#FB8C00", "jam": "#E53935", "none": "#9E9E9E"}
 TRAFFIC_ON_BG = "#534AB7"               # 교통모드 버튼 켜짐 색 (보라)
 TRAFFIC_ON_PRESS = "#3C3489"
 SQUARE = 100                            # 메뉴 아래 정사각형 버튼 한 변 (px)
-LABEL_ZOOM = 16                         # 고른 경로: 이 확대 단계 이상이면 간선마다 「○초」, 아래면 선 위에 전체 시간 하나 (D-29)
+LABEL_ZOOM = 16                         # 고른 경로: 이 확대 단계 이상이면 간선마다 「○초」, 아래면 선 위에 전체 시간 하나
 try:
     LABEL_FONT = ImageFont.truetype("malgun.ttf", 13)    # 윈도우 맑은 고딕 (한글 「초」)
 except OSError:
     LABEL_FONT = ImageFont.load_default()
-REFRESH_MS = 60_000                     # 도로 속도 · 병상 API를 다시 받는 간격 (60초, D-22)
+REFRESH_MS = 60_000                     # 도로 속도 · 병상 API를 다시 받는 간격 (60초)
 
-# 메뉴 병원 목록 (3.9)
+# 메뉴 병원 목록
 COLUMNS = ("name", "eta", "beds", "dist", "count")
 HEADINGS = {"name": "병원명", "eta": "도착 시간 ▲", "beds": "병상 수", "dist": "거리", "count": "교차로 수"}
 COL_W = {"name": 186, "eta": 72, "beds": 44, "dist": 56, "count": 58}
 LIST_ROWS = 7                           # 한 화면에 보이는 줄 수 (7 × 27px = 189px)
-MENU_WIDTH = 460                        # 메뉴 칸을 열 때 폭 (3.9)
+MENU_WIDTH = 460                        # 메뉴 칸을 열 때 폭
 NAME_MIN_TEXT = "00. 가나다라마바"        # 병원명 열이 이 글자보다 좁아져야 할 때만 오른쪽 열을 숨긴다
 
 
 class Ui:
+    #⭐ __init__: 지도 화면 생성자 (root = Tk 창, parts = main.prepare가 만든 객체 묶음)
     def __init__(self, root, parts):
-        """root = Tk 창, parts = main.prepare가 만든 객체 묶음 (3.3)"""
         self.root = root
         self.repo = parts["repo"]
         self.crossroad = parts["crossroad"]
-        self.road = parts["road"]                    # 가장 최근 그래프 (D-22: 갱신되면 바뀜)
+        self.road = parts["road"]                    # 가장 최근 그래프 (갱신되면 바뀜)
         self.hospital_search = parts["hospital_search"]
         self.save = parts["save"]
         self.past_route = parts["past_route"]
-        self.road_api = parts.get("road_api")            # 60초 갱신에 쓴다 (D-22)
+        self.road_api = parts.get("road_api")            # 60초 갱신에 쓴다
         self.hospital_api = parts.get("hospital_api")
         self.refresh_result = None   # 스레드가 받아 온 API 결과
         self.refreshing = False
@@ -98,18 +95,18 @@ class Ui:
         self.waiting_accident = False
         self.accident = None         # (lat, lon, node)
         self.cross_marker = None
-        self.result_road = None      # 사고 지점을 받을 때 쓴 그래프 (D-22: 결과 고정)
+        self.result_road = None      # 사고 지점을 받을 때 쓴 그래프 (결과 고정)
         self.results = []            # sort_hospitals 결과
         self.result_ids = set()      # results에 든 hpid (테두리 병원)
         self.best = None
         self.selected = None
         self.route_nodes = []
         self.paths = []
-        self.routes = []             # 그린 경로 [(hpid, 좌표 목록, 병원 색, 교차로 목록), ...] 그리는 순서 (마지막이 맨 위)
-        self.label_marks = []        # 경로에 찍은 「○초」 마커 (고른 경로 간선마다 · 경로 전체 시간, D-29)
+        self.routes = []             # 그린 경로 [(hpid, 좌표 리스트, 병원 색, 교차로 리스트), ...] 그리는 순서 (마지막이 맨 위)
+        self.label_marks = []        # 경로에 찍은 「○초」 마커 (고른 경로 간선마다 · 경로 전체 시간)
         self.label_images = {}       # {"15초": PhotoImage} 변수로 잡아 두지 않으면 그림이 사라진다
         self.label_zoom = None       # 칸을 마지막으로 찍은 확대 단계 (단계가 바뀌면 다시 찍는다)
-        self.traffic_on = True       # 교통모드 (처음엔 켜짐). 켜지면 그린 경로 전부 교통 상황 색 (D-29)
+        self.traffic_on = True       # 교통모드 (처음엔 켜짐). 켜지면 그린 경로 전부 교통 상황 색
         self.search_hpid = None
         self.strip_hpid = None
         self.strip_open = False
@@ -122,9 +119,9 @@ class Ui:
         self.col_w = dict(COL_W)     # 열 폭. measure_columns가 실제 글꼴로 다시 잰다
         self.name_min = 120          # 병원명 열 최소 폭. measure_columns가 다시 잰다
 
-    # ================================================================ 3.3 지도 화면
+    # ================================================================ 지도 화면
+    #⭐ show: 위 줄 · 메뉴 칸(처음엔 넣지 않음) · 지도 · 병원 정보 띠를 만들고 병원 심볼을 찍는다
     def show(self):
-        """위 줄 · 메뉴 칸(처음엔 넣지 않음) · 지도 · 병원 정보 띠를 만들고 병원 심볼을 찍는다"""
         self.load_icons()
         self.hospitals = {row[0]: row for row in self.repo.get_hospitals()}
         self.node_pos = {node_id: (lat, lon) for node_id, name, lat, lon in self.repo.get_nodes()}
@@ -135,7 +132,7 @@ class Ui:
         self.map_screen.pack(fill="both", expand=True)
         self.build_top_bar()
 
-        # 메뉴 칸 | 지도 칸 (3.9 폭 조절 경계선)
+        # 메뉴 칸 | 지도 칸 (폭 조절 경계선)
         # 마우스 모양은 Tk 기본값을 쓴다 (sashcursor를 따로 정하지 않음)
         self.panes = tk.PanedWindow(self.map_screen, orient="horizontal", sashwidth=4, bd=0,
                                     bg=COLOR["line"], sashrelief="flat")
@@ -152,14 +149,14 @@ class Ui:
         self.map.pack(fill="both", expand=True)
         self.map.set_position(*DAEGU_CENTER)
         self.map.set_zoom(11)
-        self.map.add_left_click_map_command(self.on_map_click)   # 한 번만 걸어 둔다 (3.3 · 3.5)
-        self.root.after(300, self.check_zoom)                     # 확대하면 「○초」 칸을 보인다 (D-29)
+        self.map.add_left_click_map_command(self.on_map_click)   # 한 번만 걸어 둔다
+        self.root.after(300, self.check_zoom)                     # 확대하면 「○초」 칸을 보인다
 
-        # 대구 경계선과 경계 밖 점 무늬는 지도 화면에서 늘 보인다 (D-26)
+        # 대구 경계선과 경계 밖 점 무늬는 지도 화면에서 늘 보인다
         # self.draw_outline()
         self.show_boundary()
 
-        # 지도 위에 띄우는 안내 (3.10) · 저장 알림 자리 (3.11)
+        # 지도 위에 띄우는 안내 · 저장 알림 자리
         self.guide = tk.Label(self.map_frame, text=Message.CLICK_ACCIDENT, bg="white",
                               fg=COLOR["text_sub"], font=FONT["m"], padx=18, pady=9,
                               highlightthickness=1, highlightbackground=COLOR["border"])
@@ -170,13 +167,13 @@ class Ui:
                                                      icon_anchor="s", data=hpid,
                                                      command=self.on_hospital_click)
         self.show_empty_list()
-        # 60초마다 도로 속도 · 병상을 다시 받는다 (D-22)
+        # 60초마다 도로 속도 · 병상을 다시 받는다
         if self.road_api is not None and self.hospital_api is not None:
             self.root.after(REFRESH_MS, self.start_refresh)
 
-    # ================================================================ D-22 60초 갱신
+    # ================================================================ 60초 갱신
+    #⭐ start_refresh: API 부르기는 스레드에서 한다 (받는 데 몇 초 걸려도 화면이 멈추지 않게). DB 저장 · 화면 변경은 받은 뒤 화면 쪽에서
     def start_refresh(self):
-        """API 부르기는 스레드에서 한다 (받는 데 몇 초 걸려도 화면이 멈추지 않게). DB 저장 · 화면 변경은 받은 뒤 화면 쪽에서"""
         if self.refreshing:
             return
         self.refreshing = True
@@ -184,14 +181,14 @@ class Ui:
         threading.Thread(target=self.fetch_api, daemon=True).start()
         self.root.after(200, self.check_refresh)
 
+    #⭐ fetch_api: (스레드) 도로 속도 API와 병원 API를 부른다. DB와 화면은 건드리지 않는다
     def fetch_api(self):
-        """(스레드) 도로 속도 API와 병원 API를 부른다. DB와 화면은 건드리지 않는다"""
         speeds = self.road_api.load_speeds()             # (speeds, collected_at, is_dummy)
         hospitals = self.hospital_api.load_hospitals()   # (rows, is_dummy)
         self.refresh_result = (speeds, hospitals)
 
+    #⭐ check_refresh: 0.2초마다 스레드가 끝났는지 보고, 끝났으면 결과를 반영하고 60초 뒤 다음 갱신을 예약한다
     def check_refresh(self):
-        """0.2초마다 스레드가 끝났는지 보고, 끝났으면 결과를 반영하고 60초 뒤 다음 갱신을 예약한다"""
         if self.refresh_result is None:
             self.root.after(200, self.check_refresh)
             return
@@ -202,14 +199,13 @@ class Ui:
         self.refreshing = False
         self.root.after(REFRESH_MS, self.start_refresh)
 
+    #⭐ apply_refresh: 받은 속도는 저장하고 새 그래프를 만든다 (다음 사고 지점 클릭부터 씀)
     def apply_refresh(self, speeds_result, hospitals_result):
-        """받은 속도는 저장하고 새 그래프를 만든다 (다음 사고 지점 클릭부터 씀).
-        받은 병상은 저장하고 병원 정보를 바꾼다. 지금 화면의 경로 · 목록은 다음 클릭까지 그대로 둔다 (D-22)"""
         speeds, collected_at, speed_dummy = speeds_result
         rows, hospital_dummy = hospitals_result
         new_speeds = 0
         if not speed_dummy:
-            new_speeds = self.repo.save_speeds(speeds, collected_at)   # 같은 시각이면 0 (D-25)
+            new_speeds = self.repo.save_speeds(speeds, collected_at)   # 같은 시각이면 0
             if new_speeds > 0:
                 self.road = ShortestRoad(self.repo.get_links(), self.repo.get_latest_speeds())
         if not hospital_dummy:
@@ -226,28 +222,31 @@ class Ui:
         print(f"[60초 갱신] 속도 {'실패' if speed_dummy else f'{new_speeds}개 새로 저장 ({collected_at})'}, "
               f"병원 {'실패' if hospital_dummy else f'{len(rows)}곳 병상 갱신'}")
 
+    #⭐ load_icons: 심볼 · 크로스헤어 · ☰ · X 그림을 PhotoImage로 읽어 둔다 (변수로 잡아 두지 않으면 사라짐)
     def load_icons(self):
-        """심볼 · 크로스헤어 · ☰ · X 그림을 PhotoImage로 읽어 둔다 (변수로 잡아 두지 않으면 사라짐)"""
         for name in ("red", "gray", "red_b", "gray_b", "red_sp", "gray_sp", "cross", "menu", "close",
                      "find", "save", "past", "traffic"):
             self.icons[name] = tk.PhotoImage(file=os.path.join(IMAGE_DIR, f"icon_{name}.png"))
 
+    #⭐ has_bed: 병원 병상이 1개 이상인지 돌려주는 함수
     def has_bed(self, hpid):
         beds = self.hospitals[hpid][7]
         return beds is not None and beds > 0
 
+    #⭐ normal_icon: 병상이 1 이상이면 빨강, 0 이하이거나 없으면 회색
     def normal_icon(self, hpid):
-        """병상이 1 이상이면 빨강, 0 이하이거나 없으면 회색"""
         return self.icons["red"] if self.has_bed(hpid) else self.icons["gray"]
 
+    #⭐ border_icon: 병상 유무에 맞는 테두리 병원 심볼을 돌려주는 함수
     def border_icon(self, hpid):
         return self.icons["red_b"] if self.has_bed(hpid) else self.icons["gray_b"]
 
+    #⭐ sparkle_icon: 병상 유무에 맞는 반짝임 병원 심볼을 돌려주는 함수
     def sparkle_icon(self, hpid):
         return self.icons["red_sp"] if self.has_bed(hpid) else self.icons["gray_sp"]
 
+    #⭐ apply_style: ttk 목록 · 스크롤 막대 모양
     def apply_style(self):
-        """ttk 목록 · 스크롤 막대 모양 (3.8 · 3.9)"""
         style = ttk.Style()
         style.theme_use("clam")
         style.configure("Treeview", font=FONT["m"], rowheight=27, background="white",
@@ -261,8 +260,8 @@ class Ui:
         style.configure("Vertical.TScrollbar", troughcolor=COLOR["track"], background=COLOR["border"],
                         bordercolor=COLOR["track"], arrowsize=0, width=12)
 
+    #⭐ build_top_bar: 위 줄: ☰ → 검색창(검색 버튼 포함) → 검색 문구 자리
     def build_top_bar(self):
-        """위 줄: ☰ → 검색창(검색 버튼 포함) → 검색 문구 자리 (3.3)"""
         top = tk.Frame(self.map_screen, bg=COLOR["primary"], height=76)
         top.pack(side="top", fill="x")
         top.pack_propagate(False)
@@ -290,7 +289,7 @@ class Ui:
         self.search_entry.bind("<FocusIn>", self.on_focus_in)
         self.search_entry.bind("<KeyRelease>", self.update_suggest)
 
-        # 검색 문구 자리 (3.8)
+        # 검색 문구 자리
         msg = tk.Frame(top, bg=COLOR["primary"])
         msg.pack(side="left", padx=(18, 0))
         self.msg_name = tk.Label(msg, bg=COLOR["primary"], fg="white", font=FONT["m_link"], text="")
@@ -300,7 +299,7 @@ class Ui:
         self.msg_text.pack(side="left")
         self.msg_name.bind("<Button-1>", self.on_guess_click)
 
-        # 추천 목록 (3.8): 띄울 때 검색창 바로 아래에 place
+        # 추천 목록: 띄울 때 검색창 바로 아래에 place
         self.suggest_tree = ttk.Treeview(self.map_screen, columns=("name",), show="",
                                          style="Suggest.Treeview", selectmode="none")
         self.suggest_tree.column("name", width=430, stretch=False)
@@ -308,15 +307,15 @@ class Ui:
         self.suggest_tree.bind("<Motion>", self.on_suggest_motion)
         self.suggest_tree.bind("<Button-1>", self.on_suggest_click)
 
+    #⭐ on_focus_in: 검색창을 누르면 안내 글자를 지우고 글자색을 검정으로
     def on_focus_in(self, event):
-        """검색창을 누르면 안내 글자를 지우고 글자색을 검정으로"""
         if str(self.search_entry.cget("fg")) == COLOR["placeholder"]:
             self.search_entry.delete(0, "end")
             self.search_entry.config(fg="black")
 
-    # ================================================================ 3.4 메뉴 열기 · 3.13 메뉴 닫기
+    # ================================================================ 메뉴 열기 · 메뉴 닫기
+    #⭐ open_menu: ☰: 메뉴 칸을 지도 칸 왼쪽에 넣는다 (이미 열려 있으면 아무 일도 없음)
     def open_menu(self):
-        """☰: 메뉴 칸을 지도 칸 왼쪽에 넣는다 (이미 열려 있으면 아무 일도 없음)"""
         if self.menu_open:
             return
         # 경계선을 끌어 줄였다가 닫았어도, 다시 열 때는 늘 460px로 연다
@@ -324,17 +323,17 @@ class Ui:
         self.panes.add(self.menu_frame, before=self.map_frame, minsize=300, width=MENU_WIDTH)
         self.menu_open = True
 
+    #⭐ close_menu: X: 메뉴 칸만 뺀다. 경로 선 · 선택 · 목록 · 띠는 그대로 둔다
     def close_menu(self):
-        """X: 메뉴 칸만 뺀다. 경로 선 · 선택 · 목록 · 띠는 그대로 둔다"""
         if self.waiting_accident:
             self.stop_waiting()
         if self.menu_open:
             self.panes.forget(self.menu_frame)
             self.menu_open = False
 
-    # ================================================================ 3.9 메뉴 화면
+    # ================================================================ 메뉴 화면
+    #⭐ build_menu: 메뉴 칸 안: 맨 위 줄(병원 목록 · X) → 목록 → (빈 칸) → 정사각형 버튼 네 개
     def build_menu(self):
-        """메뉴 칸 안: 맨 위 줄(병원 목록 · X) → 목록 → (빈 칸) → 정사각형 버튼 네 개 (D-29)"""
         mf = self.menu_frame
         self.menu_title = tk.Frame(mf, bg="white", height=40)
         self.menu_title.pack(fill="x", padx=16, pady=(8, 0))
@@ -345,7 +344,7 @@ class Ui:
                   activebackground=COLOR["white_press"], relief="flat", bd=0, highlightthickness=0,
                   width=40, height=40, command=self.close_menu).pack(side="right")
 
-        # 정사각형 버튼 네 개를 한 줄로 (D-29). 아래에 붙여야 목록이 길어져도 밀려나지 않는다
+        # 정사각형 버튼 네 개를 한 줄로. 아래에 붙여야 목록이 길어져도 밀려나지 않는다
         row = tk.Frame(mf, bg="white")
         row.pack(side="bottom", fill="x", padx=16, pady=(0, 16))
         self.find_btn = self.square_button(row, "find", "사고 지점", COLOR["primary"], "white",
@@ -376,8 +375,8 @@ class Ui:
         self.measure_columns()
         mf.bind("<Configure>", self.fit_columns)
 
+    #⭐ square_button: 메뉴 아래 정사각형 버튼 하나: SQUARE x SQUARE 칸 안에 아이콘 + 아래 이름
     def square_button(self, parent, icon, text, bg, fg, press, command, border=False):
-        """메뉴 아래 정사각형 버튼 하나: SQUARE x SQUARE 칸 안에 아이콘 + 아래 이름 (D-29)"""
         holder = tk.Frame(parent, width=SQUARE, height=SQUARE, bg="white")
         holder.pack(side="left", padx=(0, 8))
         holder.pack_propagate(False)
@@ -389,8 +388,8 @@ class Ui:
         button.pack(fill="both", expand=True)
         return button
 
+    #⭐ toggle_traffic: 교통모드 버튼: 켜짐(보라) ↔ 꺼짐(흰색)을 바꾸고 경로를 다시 그린다
     def toggle_traffic(self):
-        """교통모드 버튼: 켜짐(보라) ↔ 꺼짐(흰색)을 바꾸고 경로를 다시 그린다 (D-29)"""
         self.traffic_on = not self.traffic_on
         if self.traffic_on:
             self.traffic_btn.config(bg=TRAFFIC_ON_BG, fg="white", activebackground=TRAFFIC_ON_PRESS,
@@ -400,8 +399,8 @@ class Ui:
                                     activeforeground=COLOR["text_sub"])
         self.redraw_routes()
 
+    #⭐ measure_columns: 열 폭을 실제 글꼴로 잰다. 컴퓨터에 Pretendard가 없어 다른 글꼴로 바뀌어도 숫자 · 제목이 잘리지 않게 한다
     def measure_columns(self):
-        """열 폭을 실제 글꼴로 잰다. 컴퓨터에 Pretendard가 없어 다른 글꼴로 바뀌어도 숫자 · 제목이 잘리지 않게 한다"""
         body = tkfont.Font(font=FONT["m"])          # 목록 글자
         head = tkfont.Font(font=FONT["s_bold"])     # 열 제목 글자
         pad = 10                                    # 좌우 여백 5px씩
@@ -414,10 +413,8 @@ class Ui:
         self.name_min = body.measure(NAME_MIN_TEXT) + pad
         self.tree.column("name", minwidth=20, stretch=False)
 
+    #⭐ fit_columns: 메뉴 칸 폭이 바뀔 때 숫자 열을 먼저 넣고, 병원명 칸이 좁으면 교차로 수 → 거리 → 병상 수 순서로 숨기는 함수
     def fit_columns(self, event=None):
-        """메뉴 칸 폭이 바뀔 때마다: 숫자 열(도착 시간 · 병상 수 · 거리 · 교차로 수)을 먼저 넣고,
-        병원명 열이 name_min보다 좁아지면 교차로 수 → 거리 → 병상 수 순서로 숨긴다.
-        병원명 열은 남는 폭 전부를 써서 표가 메뉴 칸 폭에 딱 맞는다 (긴 이름은 끝이 잘릴 수 있고, 아래 띠에는 전체 이름이 나온다)"""
         width = event.width if event is not None else self.menu_frame.winfo_width()
         usable = width - 44                 # 좌우 여백 32px + 스크롤 막대 12px
         shown, rest = ["name"], 0
@@ -435,9 +432,8 @@ class Ui:
             if hpid in getattr(self, "full_names", {}):
                 self.tree.set(hpid, "name", self.fit_name(self.full_names[hpid]))
 
+    #⭐ fit_name: 병원명 칸에 다 들어가면 그대로, 안 들어가면 뒤를 줄이고 「…」를 붙인다
     def fit_name(self, text):
-        """병원명 칸에 다 들어가면 그대로, 안 들어가면 뒤를 줄이고 「…」를 붙인다.
-        목록 표(Treeview)는 넘치는 글자를 픽셀 단위로 잘라서 「원」이 「운」처럼 보이므로 직접 줄인다"""
         body = tkfont.Font(font=FONT["m"])
         room = int(self.tree.column("name", "width")) - 10      # 칸 안 좌우 여백
         if body.measure(text) <= room:
@@ -446,8 +442,8 @@ class Ui:
             text = text[:-1]
         return text + "…"
 
+    #⭐ fill_hospital_list: 목록을 비우고 results 순서대로 다시 채운다. 병상 0 이하는 연한 회색
     def fill_hospital_list(self, results):
-        """목록을 비우고 results 순서대로 다시 채운다. 병상 0 이하는 연한 회색"""
         self.tree.delete(*self.tree.get_children())
         if not results:
             self.show_empty_list()
@@ -466,14 +462,14 @@ class Ui:
         else:
             self.scroll.pack_forget()
 
+    #⭐ show_empty_list: 목록을 숨기고 빈 목록 안내를 보인다
     def show_empty_list(self):
-        """목록을 숨기고 빈 목록 안내를 보인다"""
         self.tree.delete(*self.tree.get_children())
         self.list_frame.pack_forget()
         self.empty_label.pack(after=self.menu_title, padx=16, pady=(24, 0))
 
+    #⭐ on_list_select: 목록 줄을 고르면 심볼을 누른 것과 똑같이 선택하고, 사고 지점과 그 병원이 보이게 옮긴다
     def on_list_select(self, event):
-        """목록 줄을 고르면 심볼을 누른 것과 똑같이 선택하고, 사고 지점과 그 병원이 보이게 옮긴다"""
         selection = self.tree.selection()
         if not selection:
             return                          # 선택을 지울 때도 불린다
@@ -483,18 +479,18 @@ class Ui:
         self.select_hospital(hpid)
         self.move_camera(hpid)
 
-    # ================================================================ 3.5 사고 지점 클릭
+    # ================================================================ 사고 지점 클릭
+    #⭐ on_map_click: 지도 클릭. 사고 지점 찾기를 누르고 기다리는 중일 때만 사고 지점으로 받는다
     def on_map_click(self, coords):
-        """지도 클릭. 사고 지점 찾기를 누르고 기다리는 중일 때만 사고 지점으로 받는다"""
         if not self.waiting_accident:
             return
         lat, lon = coords
         node = self.crossroad.find_crossroad(lat, lon)
         if node == -1:
-            Message.show_alert(*Message.OUTSIDE_DAEGU)       # EX-04, 기다림은 그대로
+            Message.show_alert(*Message.OUTSIDE_DAEGU)       # 기다림은 그대로
             return
         if node == -2:
-            Message.show_alert(*Message.TOO_FAR)             # EX-05, 기다림은 그대로
+            Message.show_alert(*Message.TOO_FAR)             # 기다림은 그대로
             return
 
         self.stop_waiting()
@@ -504,7 +500,7 @@ class Ui:
         self.cross_marker = self.map.set_marker(lat, lon, icon=self.icons["cross"], icon_anchor="center")
         self.accident = (lat, lon, node)
 
-        # 지금까지 받은 최신 그래프로 계산하고, 그 그래프를 결과와 함께 고정한다 (D-22)
+        # 지금까지 받은 최신 그래프로 계산하고, 그 그래프를 결과와 함께 고정한다
         road = self.road
         road.dijkstra(node)
         self.results = road.sort_hospitals(self.repo.get_hospitals_for_sort())
@@ -522,17 +518,17 @@ class Ui:
 
         self.fill_hospital_list(self.results)
         if self.best is None:
-            Message.show_alert(*Message.NO_BED)              # EX-14, 카메라는 그대로
+            Message.show_alert(*Message.NO_BED)              # 카메라는 그대로
         else:
             self.move_camera(self.best)
 
+    #⭐ reset_icons: 테두리 · 반짝임 심볼을 모두 보통 심볼로 되돌린다
     def reset_icons(self):
-        """테두리 · 반짝임 심볼을 모두 보통 심볼로 되돌린다"""
         for hpid, marker in self.markers.items():
             marker.change_icon(self.normal_icon(hpid))
 
+    #⭐ move_camera: 사고 지점을 가운데에 두고 그 병원까지 보이게 옮긴다 (차를 10% 늘린 네모)
     def move_camera(self, hpid):
-        """사고 지점을 가운데에 두고 그 병원까지 보이게 옮긴다 (차를 10% 늘린 네모)"""
         if self.accident is None or hpid not in self.hospitals:
             return
         a_lat, a_lon = self.accident[0], self.accident[1]
@@ -545,23 +541,23 @@ class Ui:
             return
         self.map.fit_bounding_box((a_lat + d_lat, a_lon - d_lon), (a_lat - d_lat, a_lon + d_lon))
 
-    # ================================================================ 3.6 병원 선택
+    # ================================================================ 병원 선택
+    #⭐ on_hospital_click: 심볼을 누르면 marker.data(hpid)로 select_hospital. 이미 고른 병원을 또 누르면 고르기 취소
     def on_hospital_click(self, marker):
-        """심볼을 누르면 marker.data(hpid)로 select_hospital. 이미 고른 병원을 또 누르면 고르기 취소 (D-29)"""
         if self.accident is not None and marker.data == self.selected:
             self.deselect()
             return
         self.select_hospital(marker.data)
 
+    #⭐ deselect: 고르기 취소: 경로 선은 남기고 고른 병원만 없앤다 → 모든 경로에 전체 시간 「○초」 한 칸
     def deselect(self):
-        """고르기 취소: 경로 선은 남기고 고른 병원만 없앤다 → 모든 경로에 전체 시간 「○초」 한 칸 (D-29)"""
         self.selected = None
         self.route_nodes = []
         self.tree.selection_remove(self.tree.selection())
         self.redraw_routes()
 
+    #⭐ select_hospital: 병원 정보를 띠에 기억하고, 사고 지점 뒤 테두리 병원이면 선택 병원으로 정해 경로를 그린다
     def select_hospital(self, hpid):
-        """병원 정보를 띠에 기억하고, 사고 지점 뒤 테두리 병원이면 선택 병원으로 정해 경로를 그린다"""
         if hpid not in self.hospitals:
             return
         if self.accident is not None and hpid in self.result_ids and hpid != self.selected:
@@ -572,14 +568,14 @@ class Ui:
                 self.tree.see(hpid)
         self.set_strip(hpid)
 
+    #⭐ draw_route: 사고 교차로 → 병원 교차로 경로를 그린다. 고른 병원 경로가 늘 맨 위에 온다 (겹치면 덮음)
     def draw_route(self, hpid):
-        """사고 교차로 → 병원 교차로 경로를 그린다. 고른 병원 경로가 늘 맨 위에 온다 (겹치면 덮음)"""
         node = self.hospitals[hpid][4]
         self.route_nodes = self.result_road.make_route(node) if node is not None else []
         coords = [self.node_pos[n] for n in self.route_nodes if n in self.node_pos]
         if len(coords) < 2:
             self.redraw_routes()            # 선은 없지만 앞에서 고른 경로의 간선 칸은 전체 시간 칸으로 바꾼다
-            return                          # 사고 교차로 = 병원 교차로면 선 없음 (TE-29)
+            return                          # 사고 교차로 = 병원 교차로면 선 없음
         # 클릭한 사고 지점 → 사고 교차로, 병원 교차로 → 병원 위치를 이어서 선이 양 끝에 붙게 한다
         # (계산은 교차로끼리만 하고, 그리는 선만 양 끝을 잇는다. 사고 지점은 300m 안, 병원은 189m 안이라 짧은 직선)
         coords = [self.accident[:2]] + coords + [self.hospitals[hpid][2:4]]
@@ -589,8 +585,8 @@ class Ui:
         self.routes.append((hpid, coords, color, list(self.route_nodes)))
         self.redraw_routes()
 
+    #⭐ traffic_color: 구간 a -> b의 교통 상황 색. API 속도가 없으면 회색(정보 없음)
     def traffic_color(self, a, b):
-        """구간 a -> b의 교통 상황 색. API 속도가 없으면 회색(정보 없음) (D-29)"""
         time_s, speed, has_api = self.result_road.edge_info(a, b)
         if not has_api or speed is None:
             return TRAFFIC_COLOR["none"]
@@ -600,11 +596,8 @@ class Ui:
             return TRAFFIC_COLOR["slow"]
         return TRAFFIC_COLOR["good"]
 
+    #⭐ redraw_routes: 경로를 순서대로 다시 그린다. 경로마다 테두리 선(9px) 위에 안쪽 선(5px), 나중 것이 위
     def redraw_routes(self):
-        """경로를 순서대로 다시 그린다. 경로마다 테두리 선(9px) 위에 안쪽 선(5px), 나중 것이 위 (D-29)
-        - 교통모드 꺼짐: 안쪽 선 = 병원 색 한 줄
-        - 교통모드 켜짐: 안쪽 선 = 구간마다 교통 상황 색 (그린 경로 전부). 같은 색이 이어지면 한 선으로 묶는다
-        - 경로 선을 누르면 그 병원을 고른 것과 같다 (고른 경로를 또 누르면 고르기 취소)"""
         for path in self.paths:
             path.delete()
         self.paths = []
@@ -629,32 +622,32 @@ class Ui:
                 self.paths.append(self.route_path(group, group_color, 5, hpid))
         self.update_labels()
 
+    #⭐ route_path: 경로 선 하나. 선을 누르면 그 병원을 고른다 (TkinterMapView 버전에 command가 없으면 누르기만 빠진다)
     def route_path(self, coords, color, width, hpid):
-        """경로 선 하나. 선을 누르면 그 병원을 고른다 (TkinterMapView 버전에 command가 없으면 누르기만 빠진다)"""
         try:
             return self.map.set_path(coords, color=color, width=width,
                                      command=lambda path, h=hpid: self.on_route_click(h))
         except TypeError:
             return self.map.set_path(coords, color=color, width=width)
 
+    #⭐ on_route_click: 경로 선을 누르면 목록 줄 · 병원 심볼을 누른 것과 똑같이 고른다. 고른 경로를 또 누르면 고르기 취소
     def on_route_click(self, hpid):
-        """경로 선을 누르면 목록 줄 · 병원 심볼을 누른 것과 똑같이 고른다. 고른 경로를 또 누르면 고르기 취소 (D-29)"""
         if hpid == self.selected:
             self.deselect()
         else:
             self.select_hospital(hpid)
 
-    # ================================================================ D-29 구간 「○초」 칸
+    # ================================================================ 구간 「○초」 칸
+    #⭐ check_zoom: 0.3초마다 확대 단계를 보고, 단계가 바뀌면 「○초」 칸을 다시 찍는다 (확대할수록 칸이 촘촘해진다)
     def check_zoom(self):
-        """0.3초마다 확대 단계를 보고, 단계가 바뀌면 「○초」 칸을 다시 찍는다 (확대할수록 칸이 촘촘해진다)"""
         zoom = math.floor(self.map.zoom)
         if zoom != self.label_zoom:
             self.label_zoom = zoom
             self.update_labels()
         self.root.after(300, self.check_zoom)
 
+    #⭐ label_image: 둥근 흰 칸 안에 text를 쓴 그림. 같은 글자는 한 번만 만든다
     def label_image(self, text):
-        """둥근 흰 칸 안에 text를 쓴 그림. 같은 글자는 한 번만 만든다"""
         if text not in self.label_images:
             left, top, right, bottom = LABEL_FONT.getbbox(text)
             w, h = right - left + 16, bottom - top + 10
@@ -665,9 +658,8 @@ class Ui:
             self.label_images[text] = ImageTk.PhotoImage(img)
         return self.label_images[text]
 
+    #⭐ clear_labels: 시간 칸을 모두 지운다. 하나를 지우다 오류가 나도 나머지는 계속 지우고, 목록은 늘 비운다
     def clear_labels(self):
-        """시간 칸을 모두 지운다. 하나를 지우다 오류가 나도 나머지는 계속 지우고, 목록은 늘 비운다.
-        마커 delete가 그림을 남기는 경우를 막으려고 지도 마커 목록에서 빼고 칸 그림(canvas 그림)도 직접 지운다"""
         marks, self.label_marks = self.label_marks, []
         for mark in marks:
             items = [getattr(mark, name, None) for name in ("canvas_icon", "canvas_text", "canvas_image")]
@@ -682,10 +674,8 @@ class Ui:
                 if item is not None:
                     self.map.canvas.delete(item)
 
+    #⭐ update_labels: 그린 경로에 「○초」(가중치 = 통행 시간) 칸을 찍는다. 교통모드일 때만 (11/29 17:28 결정)
     def update_labels(self):
-        """그린 경로에 「○초」(가중치 = 통행 시간) 칸을 찍는다. 교통모드일 때만 (D-29, 11/29 17:28 결정)
-        - 고른 경로 + 확대 LABEL_ZOOM 이상: 간선 하나마다 그 간선 시간 「○초」
-        - 그 밖 (고른 경로를 축소해서 볼 때, 고르지 않은 경로): 선 위에 전체 시간 「○초」 하나 (경로 길이의 가운데)"""
         self.clear_labels()
         if not self.traffic_on:
             return
@@ -715,14 +705,14 @@ class Ui:
                         break
                 self.put_label(pos, sum(g[1] for g in segs))
 
+    #⭐ put_label: pos(위도, 경도)에 「○초」 칸 하나
     def put_label(self, pos, seconds):
-        """pos(위도, 경도)에 「○초」 칸 하나"""
         mark = self.map.set_marker(pos[0], pos[1], icon=self.label_image(f"{round(seconds)}초"),
                                    icon_anchor="center")
         self.label_marks.append(mark)
 
+    #⭐ clear_selection: 경로 선을 지우고 선택을 푼다
     def clear_selection(self):
-        """경로 선을 지우고 선택을 푼다 (EX-06)"""
         self.clear_labels()
         for path in self.paths:
             path.delete()
@@ -732,9 +722,9 @@ class Ui:
         self.route_nodes = []
         self.tree.selection_remove(self.tree.selection())
 
-    # ================================================================ 3.7 병원 정보 띠
+    # ================================================================ 병원 정보 띠
+    #⭐ build_strip: 지도 아래 띠: 여기줄(누르면 펼침 · 접힘) + 정보 칸 (처음엔 접힘)
     def build_strip(self):
-        """지도 아래 띠: 여기줄(누르면 펼침 · 접힘) + 정보 칸 (처음엔 접힘)"""
         self.strip = tk.Frame(self.map_frame, bg=COLOR["surface"])
         self.strip.pack(side="bottom", fill="x")
         tk.Frame(self.strip, bg=COLOR["line"], height=1).pack(side="top", fill="x")
@@ -760,8 +750,8 @@ class Ui:
         self.no_hospital_label = tk.Label(self.strip, text=Message.STRIP_NO_HOSPITAL, bg=COLOR["surface"],
                                           fg=COLOR["text_hint"], font=FONT["m"], pady=20)
 
+    #⭐ set_strip: 띠의 정보 글자만 바꾸고 기억한다 (펼치지는 않음)
     def set_strip(self, hpid):
-        """띠의 정보 글자만 바꾸고 기억한다 (펼치지는 않음)"""
         hpid_, name, lat, lon, node, addr, tel, beds = self.hospitals[hpid]
         beds_text = "-" if beds is None else beds
         row = next((r for r in self.results if r[0] == hpid), None) if self.accident else None
@@ -778,14 +768,15 @@ class Ui:
             self.no_hospital_label.pack_forget()
             self.info_frame.pack(fill="x")
 
+    #⭐ toggle_strip: 아래 병원 정보 칸을 열려 있으면 닫고, 닫혀 있으면 여는 함수
     def toggle_strip(self, event=None):
         if self.strip_open:
             self.close_strip()
         else:
             self.open_strip()
 
+    #⭐ open_strip: 기억한 병원 정보(없으면 안내)를 펼친다
     def open_strip(self):
-        """기억한 병원 정보(없으면 안내)를 펼친다"""
         if self.strip_hpid is None:
             self.info_frame.pack_forget()
             self.no_hospital_label.pack(fill="x")
@@ -796,17 +787,17 @@ class Ui:
         self.here_label.config(text=Message.STRIP_HIDE)
         self.strip_open = True
 
+    #⭐ close_strip: 정보 칸을 숨긴다. 글자는 지우지 않는다
     def close_strip(self):
-        """정보 칸을 숨긴다. 글자는 지우지 않는다"""
         self.info_frame.pack_forget()
         self.no_hospital_label.pack_forget()
         self.here_holder.config(height=51)
         self.here_label.config(text=Message.STRIP_SHOW)
         self.strip_open = False
 
-    # ================================================================ 3.8 병원 검색
+    # ================================================================ 병원 검색
+    #⭐ search_hospital: 검색 버튼: 정확한 이름 → 줄임말 → 틀리거나 없는 이름
     def search_hospital(self):
-        """검색 버튼: 정확한 이름 → 줄임말 → 틀리거나 없는 이름"""
         text = self.search_entry.get()
         if str(self.search_entry.cget("fg")) == COLOR["placeholder"] or text.strip() == "":
             return
@@ -833,8 +824,8 @@ class Ui:
         self.map.set_position(row[2], row[3])
         self.map.set_zoom(15)
 
+    #⭐ clear_accident: 사고 지점 기능 끄기: 기다림 · 크로스헤어 · 경로 선 · 테두리 · 반짝임 · 목록
     def clear_accident(self):
-        """사고 지점 기능 끄기: 기다림 · 크로스헤어 · 경로 선 · 테두리 · 반짝임 · 목록"""
         if self.waiting_accident:
             self.stop_waiting()
         if self.cross_marker is not None:
@@ -854,8 +845,8 @@ class Ui:
         self.route_nodes = []
         self.show_empty_list()
 
+    #⭐ update_suggest: 검색창 글자를 칠 때마다 추천 목록을 띄우거나 숨기고, 앞 검색 문구를 지운다
     def update_suggest(self, event):
-        """검색창 글자를 칠 때마다 추천 목록을 띄우거나 숨기고, 앞 검색 문구를 지운다"""
         self.clear_msg()
         if str(self.search_entry.cget("fg")) == COLOR["placeholder"]:
             names = []
@@ -872,8 +863,8 @@ class Ui:
         self.suggest_tree.place(in_=self.search_box, x=0, rely=1.0, y=2)
         self.suggest_tree.lift()
 
+    #⭐ on_suggest_motion: 마우스가 올라간 줄에만 hover 색
     def on_suggest_motion(self, event):
-        """마우스가 올라간 줄에만 hover 색"""
         row = self.suggest_tree.identify_row(event.y)
         if row == self.hover_row:
             return
@@ -883,8 +874,8 @@ class Ui:
             self.suggest_tree.item(row, tags=("hover",))
         self.hover_row = row
 
+    #⭐ on_suggest_click: 누른 줄의 이름을 검색창에 넣고 목록을 숨긴다
     def on_suggest_click(self, event):
-        """누른 줄의 이름을 검색창에 넣고 목록을 숨긴다"""
         row = self.suggest_tree.identify_row(event.y)
         if not row:
             return
@@ -892,33 +883,36 @@ class Ui:
         self.fill_entry(name)
         self.suggest_tree.place_forget()
 
+    #⭐ fill_entry: 검색창 글자를 지우고 병원 이름을 채우는 함수
     def fill_entry(self, name):
         self.search_entry.delete(0, "end")
         self.search_entry.config(fg="black")
         self.search_entry.insert(0, name)
 
+    #⭐ show_guess: 「(정식 이름)이라고 쓰려던 건가요?」 — 이름을 누르면 검색창에 채운다
     def show_guess(self, name):
-        """「(정식 이름)이라고 쓰려던 건가요?」 — 이름을 누르면 검색창에 채운다"""
         self.msg_name.config(text=name, cursor="hand2")
         self.msg_text.config(text=Message.GUESS_TAIL, font=FONT["m"])
 
+    #⭐ show_invalid: 「음, 이 병원은 …」 두 줄
     def show_invalid(self):
-        """「음, 이 병원은 …」 두 줄"""
         self.msg_name.config(text="", cursor="")
         self.msg_text.config(text="\n".join(Message.INVALID_NAME), font=FONT["s"])
 
+    #⭐ clear_msg: 검색창 밑 안내 문구를 지우는 함수
     def clear_msg(self):
         self.msg_name.config(text="", cursor="")
         self.msg_text.config(text="")
 
+    #⭐ on_guess_click: 「~라고 쓰려던 건가요?」의 병원 이름을 누르면 검색창에 채우는 함수
     def on_guess_click(self, event):
         name = self.msg_name.cget("text")
         if name:
             self.fill_entry(name)
             self.clear_msg()
 
+    #⭐ clear_search: 검색 반짝임 · 검색창 글자 · 검색 문구 · 추천 목록을 지운다 (띠는 그대로)
     def clear_search(self):
-        """검색 반짝임 · 검색창 글자 · 검색 문구 · 추천 목록을 지운다 (띠는 그대로)"""
         if self.search_hpid is not None and self.search_hpid in self.markers:
             self.markers[self.search_hpid].change_icon(self.normal_icon(self.search_hpid))
         self.search_hpid = None
@@ -929,13 +923,13 @@ class Ui:
         self.clear_msg()
         self.suggest_tree.place_forget()
 
-    # ================================================================ 3.10 사고 지점 찾기
+    # ================================================================ 사고 지점 찾기
+    #⭐ find_accident: 사고 지점 찾기 버튼: 지도 클릭을 기다리기 시작한다
     def find_accident(self):
-        """사고 지점 찾기 버튼: 지도 클릭을 기다리기 시작한다"""
         if self.waiting_accident:
             return
         self.clear_search()
-        self.clear_selection()              # EX-06
+        self.clear_selection()
         self.waiting_accident = True
         self.show_boundary()
         self.guide.place(relx=0.5, y=12, anchor="n")
@@ -943,15 +937,15 @@ class Ui:
         self.find_btn.config(bg=COLOR["primary_press"])
         self.map.canvas.config(cursor="crosshair")
 
+    #⭐ stop_waiting: 기다림을 끝내고 안내 · 버튼 색 · 마우스 모양을 되돌린다 (경계선 · 점 무늬는 늘 보이므로 그대로 둔다)
     def stop_waiting(self):
-        """기다림을 끝내고 안내 · 버튼 색 · 마우스 모양을 되돌린다 (경계선 · 점 무늬는 늘 보이므로 그대로 둔다, D-26)"""
         self.waiting_accident = False
         self.guide.place_forget()
         self.find_btn.config(bg=COLOR["primary"])
         self.map.canvas.config(cursor="")
 
+    #⭐ make_outline: 행정동 142개 테두리에서 한 번만 나오는 변(바깥 변)만 이어 대구 바깥 경계선을 만든다
     def make_outline(self):
-        """행정동 142개 테두리에서 한 번만 나오는 변(바깥 변)만 이어 대구 바깥 경계선을 만든다"""
         try:
             with open(BOUNDARY_PATH, encoding="utf-8") as f:
                 rings = json.load(f)["rings"]
@@ -990,20 +984,21 @@ class Ui:
                 best = loop
         return best
 
+    #⭐ signed_area: 경계선 점들로 넓이를 구해 부호로 점 순서 방향을 알려 주는 함수
     @staticmethod
     def signed_area(points):
         return sum(a[1] * b[0] - b[1] * a[0] for a, b in zip(points, points[1:] + points[:1])) / 2
 
+    #⭐ draw_outline: 대구 경계선(빨강 3px)을 그린다. show()에서 한 번 부르고 지우지 않는다
     def draw_outline(self):
-        """대구 경계선(빨강 3px)을 그린다. show()에서 한 번 부르고 지우지 않는다 (D-26)"""
         if len(self.outline) < 3:
             print("대구 경계선 좌표가 없어 경계선을 그리지 못함:", BOUNDARY_PATH)
             return
         self.boundary = self.map.set_polygon(self.outline, outline_color=COLOR["boundary"],
                                              fill_color="", border_width=3)
 
+    #⭐ show_boundary: 경계 밖 점 무늬를 한 번 그리고, 경계선을 그 위로 올린다 (이미 그렸으면 다시 그리지 않음)
     def show_boundary(self):
-        """경계 밖 점 무늬를 한 번 그리고, 경계선을 그 위로 올린다 (이미 그렸으면 다시 그리지 않음)"""
         if len(self.outline) < 3 or self.shade is not None:
             return
         # 도넛 모양: 바깥 큰 네모 → 경계선 한 바퀴(반대 방향) → 다시 네모
@@ -1020,13 +1015,13 @@ class Ui:
         if self.boundary is not None and getattr(self.boundary, "canvas_polygon", None) is not None:
             self.map.canvas.tag_raise(self.boundary.canvas_polygon)
 
-    # ================================================================ 3.11 경로 저장
+    # ================================================================ 경로 저장
+    #⭐ save_route_click: 경로 저장하기 버튼
     def save_route_click(self):
-        """경로 저장하기 버튼"""
         if self.waiting_accident:
             self.stop_waiting()
         if self.accident is None:
-            Message.show_alert(*Message.NO_ACCIDENT)          # EX-13
+            Message.show_alert(*Message.NO_ACCIDENT)
             return
         key = (self.accident, self.selected)
         if self.selected is not None and key == self.last_saved:
@@ -1038,12 +1033,12 @@ class Ui:
             self.last_saved = key
             self.show_saved()
         elif result == -1:
-            Message.show_alert(*Message.NO_SELECT)            # EX-11
+            Message.show_alert(*Message.NO_SELECT)
         else:
-            Message.show_alert(*Message.SAVE_FAIL)            # EX-12
+            Message.show_alert(*Message.SAVE_FAIL)
 
+    #⭐ show_saved: 「경로가 저장되었습니다.」를 지도 위쪽 가운데에 2초
     def show_saved(self):
-        """「경로가 저장되었습니다.」를 지도 위쪽 가운데에 2초"""
         if self.saved_label is not None and self.saved_label.winfo_exists():
             self.saved_label.destroy()
         label = tk.Label(self.map_frame, text=Message.SAVED, bg=COLOR["dark"], fg="white",
@@ -1053,9 +1048,9 @@ class Ui:
         self.saved_label = label
         self.root.after(2000, lambda: label.destroy() if label.winfo_exists() else None)
 
-    # ================================================================ 3.12 과거 경로 열기 · 3.17 돌아오기
+    # ================================================================ 과거 경로 열기 · 돌아오기
+    #⭐ open_past_routes: 과거 경로 보기 버튼: 지도 화면을 숨기고 과거 경로 화면을 띄운다
     def open_past_routes(self):
-        """과거 경로 보기 버튼: 지도 화면을 숨기고 과거 경로 화면을 띄운다"""
         if self.waiting_accident:
             self.stop_waiting()
         self.clear_selection()
@@ -1065,6 +1060,6 @@ class Ui:
         self.map_screen.pack_forget()
         PastRouteUi(self.root, self.past_route, on_back=self.back_from_past).show()
 
+    #⭐ back_from_past: 숨겨 둔 지도 화면을 그대로 다시 띄운다
     def back_from_past(self):
-        """숨겨 둔 지도 화면을 그대로 다시 띄운다"""
         self.map_screen.pack(fill="both", expand=True)

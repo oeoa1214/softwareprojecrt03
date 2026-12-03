@@ -1,7 +1,3 @@
-"""PastRouteUi - 과거 경로 화면 (UI/UX 설계서 3.14 과거 경로 화면 · 3.15 검색 · 3.16 삭제 · 3.17 돌아가기)
-저장된 과거 경로 목록을 보여 주고, 검색 · 삭제 · 메뉴로 돌아가기를 받는다.
-이 화면은 DB를 직접 쓰지 않고, 넘겨받은 manager(PastRouteManager)의
-search · suggest · count · delete 네 메소드만 부른다. 입력 형식 확인과 문구 결정은 manager가 한다."""
 import os
 import tkinter as tk
 import tkinter.font as tkfont
@@ -14,9 +10,8 @@ DATE_HINT = ("2022", "12", "04")   # 날짜 칸 연한 회색 예시 (연 · 월
 
 
 class PastRouteUi:
+    #⭐ __init__: 과거 경로 화면 생성자 (root = Tk 창, manager = PastRouteManager)
     def __init__(self, root, manager, on_back):
-        """root = Tk 창, manager = PastRouteManager (오은찬),
-        on_back = ← 를 누르면 부를 함수 (Ui.back_from_past)"""
         self.root = root
         self.manager = manager
         self.on_back = on_back
@@ -36,9 +31,9 @@ class PastRouteUi:
         self.delete_btn = None       # 삭제 버튼 (2초 안내를 이 위에 띄운다)
         self.hover_row = ""          # 추천 목록에서 마우스가 올라간 줄
 
-    # ------------------------------------------------------------ 3.14 화면 만들기
+    # ------------------------------------------------------------ 화면 만들기
+    #⭐ show: past_screen에 위 줄 · 입력칸 줄 · 목록 · 삭제 버튼을 만들고 전체 기록으로 목록을 채운다
     def show(self):
-        """past_screen에 위 줄 · 입력칸 줄 · 목록 · 삭제 버튼을 만들고 전체 기록으로 목록을 채운다"""
         self._apply_style()
         self.past_screen = tk.Frame(self.root, bg="white")
         self.past_screen.pack(fill="both", expand=True)
@@ -67,9 +62,8 @@ class PastRouteUi:
         self.fill(rows)
         self.update_empty()
 
+    #⭐ fill: 목록을 비우고 rows를 넣는다
     def fill(self, rows):
-        """목록을 비우고 rows를 넣는다.
-        rows = [(route_id, calculated_at, hospital_name, beds, eta_minutes, distance_m, node_count), ...]"""
         self.tree.delete(*self.tree.get_children())
         name_font = tkfont.Font(font=FONT["m"])
         for route_id, calculated_at, hospital_name, beds, eta_minutes, distance_m, node_count in rows:
@@ -82,26 +76,24 @@ class PastRouteUi:
                       f"{round(eta_minutes)}분", f"{distance_m / 1000:.1f}km", node_count)
             self.tree.insert("", "end", iid=str(route_id), values=values)
 
+    #⭐ update_empty: manager.count()가 0이면 빈 목록 안내를 보이고, 아니면 숨긴다
     def update_empty(self):
-        """manager.count()가 0이면 빈 목록 안내를 보이고, 아니면 숨긴다.
-        (검색 결과만 비었을 때는 count()가 0이 아니므로 안내를 띄우지 않는다)"""
         if self.manager.count() == 0:
             self.empty_label.place(in_=self.tree, relx=0.5, rely=0.5, anchor="center")
             self.empty_label.lift()
         else:
             self.empty_label.place_forget()
 
+    #⭐ on_focus_in: 날짜 칸을 누르면 연한 회색 예시를 지운다
     def on_focus_in(self, event):
-        """날짜 칸을 누르면 연한 회색 예시를 지운다"""
         entry = event.widget
         if str(entry.cget("fg")) == COLOR["placeholder"]:
             entry.delete(0, "end")
             entry.config(fg="black")
 
-    # ------------------------------------------------------------ 3.15 검색
+    # ------------------------------------------------------------ 검색
+    #⭐ search_past: 검색 버튼. 칸 글자를 모아 manager.search로 기록을 찾아 목록을 다시 채운다
     def search_past(self):
-        """검색 버튼. 칸 글자를 모아 manager.search로 기록을 찾아 목록을 다시 채운다.
-        병원명 확인 결과(notice)가 ("guess", 정식 이름)이면 「쓰려던 건가요?」, "invalid"이면 「음, …」를 띄운다"""
         self.clear_msg()
         self.suggest_tree.place_forget()
         id_text = self.id_entry.get()
@@ -116,8 +108,8 @@ class PastRouteUi:
         self.fill(rows)
         self.update_empty()
 
+    #⭐ next_box: 연이 4자리 · 월이 2자리가 되면 다음 칸으로 focus()를 옮긴다
     def next_box(self, event):
-        """연이 4자리 · 월이 2자리가 되면 다음 칸으로 focus()를 옮긴다"""
         entry = event.widget
         if str(entry.cget("fg")) == COLOR["placeholder"]:
             return          # 예시 글자는 입력이 아니다
@@ -130,8 +122,8 @@ class PastRouteUi:
         elif entry is month and len(entry.get()) == 2:
             day.focus()
 
+    #⭐ update_suggest: 병원명 칸에서 키를 뗄 때: 문구를 지우고, 추천 목록을 띄우거나 숨긴다
     def update_suggest(self, event):
-        """병원명 칸에서 키를 뗄 때: 문구를 지우고, 추천 목록을 띄우거나 숨긴다"""
         self.clear_msg()
         names = self.manager.suggest(self.name_entry.get())
         if not names:
@@ -145,8 +137,8 @@ class PastRouteUi:
         self.suggest_tree.place(in_=self.name_box, x=0, rely=1.0, y=2, width=260, height=44 * len(names))
         self.suggest_tree.lift()
 
+    #⭐ on_suggest_motion: 마우스가 올라간 추천 줄에 hover 색
     def on_suggest_motion(self, event):
-        """마우스가 올라간 추천 줄에 hover 색"""
         row = self.suggest_tree.identify_row(event.y)
         if row == self.hover_row:
             return
@@ -156,8 +148,8 @@ class PastRouteUi:
             self.suggest_tree.item(row, tags=("hover",))
         self.hover_row = row
 
+    #⭐ on_suggest_click: 누른 추천 줄의 이름을 병원명 칸에 채우고 목록을 숨긴다
     def on_suggest_click(self, event):
-        """누른 추천 줄의 이름을 병원명 칸에 채우고 목록을 숨긴다"""
         row = self.suggest_tree.identify_row(event.y)
         if not row:
             return
@@ -165,27 +157,27 @@ class PastRouteUi:
         self._set_name(name)
         self.suggest_tree.place_forget()
 
+    #⭐ show_guess: 병원명 칸 밑에 「(정식 이름)이라고 쓰려던 건가요?」. 이름(밑줄)을 누르면 칸에 채워진다
     def show_guess(self, name):
-        """병원명 칸 밑에 「(정식 이름)이라고 쓰려던 건가요?」. 이름(밑줄)을 누르면 칸에 채워진다"""
         self.msg_name.config(text=name)
         self.msg_text.config(text=Message.GUESS_TAIL)
         self.msg_frame.place(in_=self.name_box, x=0, rely=1.0, y=6)
 
+    #⭐ show_invalid: 병원명 칸 밑에 「음, 이 병원은 유효하지 않은 것 같네요.」 한 줄 (첫 문장만)
     def show_invalid(self):
-        """병원명 칸 밑에 「음, 이 병원은 유효하지 않은 것 같네요.」 한 줄 (첫 문장만)"""
         self.msg_name.config(text="")
         self.msg_text.config(text=Message.INVALID_NAME[0])
         self.msg_frame.place(in_=self.name_box, x=0, rely=1.0, y=6)
 
+    #⭐ clear_msg: 병원명 칸 밑 문구를 지운다
     def clear_msg(self):
-        """병원명 칸 밑 문구를 지운다"""
         self.msg_frame.place_forget()
         self.msg_name.config(text="")
         self.msg_text.config(text="")
 
-    # ------------------------------------------------------------ 3.16 삭제
+    # ------------------------------------------------------------ 삭제
+    #⭐ delete_click: 삭제 버튼. 고른 행이 없으면 2초 안내, 있으면 확인창
     def delete_click(self):
-        """삭제 버튼. 고른 행이 없으면 2초 안내, 있으면 확인창"""
         sel = self.tree.selection()
         if not sel:
             Message.show_toast(Message.NO_DELETE_SELECT, self.delete_btn)
@@ -193,8 +185,8 @@ class PastRouteUi:
         route_id = int(self.tree.item(sel[0], "values")[0])
         self.confirm_delete(route_id)
 
+    #⭐ confirm_delete: 「n번 경로를 삭제할까요?」 확인창 (취소 | 삭제하기). Message 경고창과 같은 모양이라 직접 만든다
     def confirm_delete(self, route_id):
-        """「n번 경로를 삭제할까요?」 확인창 (취소 | 삭제하기). Message 경고창과 같은 모양이라 직접 만든다"""
         win = tk.Frame(self.root, bg=COLOR["border"])   # 새 창 없이 root 안에 올리는 확인창
         body = tk.Frame(win, bg=COLOR["white"])
         body.pack(fill="both", expand=True, padx=1, pady=1)
@@ -220,8 +212,8 @@ class PastRouteUi:
         Message.hold_clicks(win)   # 확인창이 떠 있는 동안 ← · 삭제 · 목록을 누를 수 없게
         self.confirm_win = win
 
+    #⭐ do_delete: 확인창을 닫고 manager.delete. True면 그 행만 지우고, False면 경고창(행은 그대로)
     def do_delete(self, route_id):
-        """확인창을 닫고 manager.delete. True면 그 행만 지우고, False면 경고창(행은 그대로)"""
         self.confirm_win.destroy()
         ok = self.manager.delete(route_id)
         if ok:
@@ -230,15 +222,15 @@ class PastRouteUi:
         else:
             Message.show_alert(*Message.DELETE_FAIL)
 
-    # ------------------------------------------------------------ 3.17 돌아가기
+    # ------------------------------------------------------------ 돌아가기
+    #⭐ back_to_menu: ← 버튼. 이 화면을 지우고 on_back을 부른다 (지도 화면은 Ui가 다시 띄운다)
     def back_to_menu(self):
-        """← 버튼. 이 화면을 지우고 on_back을 부른다 (지도 화면은 Ui가 다시 띄운다)"""
         self.past_screen.destroy()
         self.on_back()
 
-    # ------------------------------------------------------------ 안에서만 쓰는 도우미 (설계서에 없음)
+    # ------------------------------------------------------------ 안에서만 쓰는 도우미
+    #⭐ _apply_style: 목록 · 머리줄 · 추천 목록 · 스크롤 막대 모양 (Ui 3.9와 같은 값)
     def _apply_style(self):
-        """목록 · 머리줄 · 추천 목록 · 스크롤 막대 모양 (Ui 3.9와 같은 값)"""
         style = ttk.Style()
         style.theme_use("clam")
         style.configure("Treeview", font=FONT["m"], rowheight=27,
@@ -252,8 +244,8 @@ class PastRouteUi:
         style.configure("Vertical.TScrollbar", troughcolor=COLOR["track"],
                         background=COLOR["border"], arrowsize=0)
 
+    #⭐ _build_top_bar: 위 줄(높이 76, primary): ← 버튼과 제목 「과거 경로」
     def _build_top_bar(self):
-        """위 줄(높이 76, primary): ← 버튼과 제목 「과거 경로」"""
         bar = tk.Frame(self.past_screen, bg=COLOR["primary"], height=76)
         bar.pack(side="top", fill="x")
         bar.pack_propagate(False)
@@ -267,8 +259,8 @@ class PastRouteUi:
         tk.Label(bar, text="과거 경로", font=FONT["2xl"], fg=COLOR["white"],
                  bg=COLOR["primary"]).pack(side="left", padx=(16, 0))
 
+    #⭐ _build_inputs: 입력칸 줄: 식별 번호 | 병원명 | 저장 날짜(연 / 월 / 일) | 검색
     def _build_inputs(self):
-        """입력칸 줄: 식별 번호 | 병원명 | 저장 날짜(연 / 월 / 일) | 검색"""
         row = tk.Frame(self.past_screen, bg="white")
         row.pack(side="top", fill="x", padx=16, pady=(16, 0))
 
@@ -312,8 +304,8 @@ class PastRouteUi:
                   activebackground=COLOR["dark_press"], activeforeground="white",
                   relief="flat", bd=0, command=self.search_past).pack(fill="both", expand=True)
 
+    #⭐ _field: 칸 이름(위) + 입력칸(아래) 묶음. (Entry, 칸을 감싼 Frame)을 돌려준다
     def _field(self, parent, title, width, first=False, digits=None):
-        """칸 이름(위) + 입력칸(아래) 묶음. (Entry, 칸을 감싼 Frame)을 돌려준다"""
         group = tk.Frame(parent, bg="white")
         group.pack(side="left", padx=(0 if first else 40, 0))
         tk.Label(group, text=title, font=FONT["s_bold"], fg=COLOR["text_sub"], bg="white").pack(anchor="w")
@@ -321,8 +313,8 @@ class PastRouteUi:
         box.pack()
         return entry, box
 
+    #⭐ _entry_box: 폭 width, 높이 40, 테두리 1px(border)의 입력칸. digits가 있으면 숫자만 그 자릿수까지 받는다
     def _entry_box(self, parent, width, digits=None, center=False):
-        """폭 width, 높이 40, 테두리 1px(border)의 입력칸. digits가 있으면 숫자만 그 자릿수까지 받는다"""
         box = tk.Frame(parent, width=width, height=40, bg="white", highlightthickness=1,
                        highlightbackground=COLOR["border"], highlightcolor=COLOR["border"])
         box.pack_propagate(False)
@@ -338,14 +330,16 @@ class PastRouteUi:
         entry.pack(fill="both", expand=True, padx=8)
         return box, entry
 
+    #⭐ _digits_only: 입력 칸에 숫자만 limit 글자까지 들어가게 검사 함수를 만들어 돌려주는 함수
     @staticmethod
     def _digits_only(limit):
+        #⭐ check: 입력한 글자가 비었거나 limit 글자 이하 숫자인지 검사하는 함수
         def check(after):
             return after == "" or (after.isascii() and after.isdecimal() and len(after) <= limit)
         return check
 
+    #⭐ _build_delete_button: 삭제 버튼 160x44: 목록 아래 16 · 오른쪽 16
     def _build_delete_button(self):
-        """삭제 버튼 160x44: 목록 아래 16 · 오른쪽 16"""
         # 테두리 1px은 버튼이 아니라 바깥 Frame에 준다 (Windows 버튼은 highlightthickness 테두리가 안 보인다)
         box = tk.Frame(self.past_screen, width=160, height=44, bg="white", highlightthickness=1,
                        highlightbackground=COLOR["border"], highlightcolor=COLOR["border"])
@@ -356,8 +350,8 @@ class PastRouteUi:
                                     highlightthickness=0, command=self.delete_click)
         self.delete_btn.pack(fill="both", expand=True)
 
+    #⭐ _build_list: 7열 목록 (식별 번호 90 · 저장 날짜 120 · 병원명 260 · 병상 수 86 · 도착 시간 120 · 거리 110 · 교차로 수 130)
     def _build_list(self):
-        """7열 목록 (식별 번호 90 · 저장 날짜 120 · 병원명 260 · 병상 수 86 · 도착 시간 120 · 거리 110 · 교차로 수 130)"""
         holder = tk.Frame(self.past_screen, bg="white")
         holder.pack(side="top", fill="both", expand=True, padx=16, pady=(28, 0))
         columns = ("id", "date", "hospital", "beds", "eta", "distance", "nodes")
@@ -372,18 +366,18 @@ class PastRouteUi:
         scroll.pack(side="right", fill="y")
         self.tree.pack(side="left", fill="both", expand=True)
 
+    #⭐ _date_text: 날짜 칸 글자. 연한 회색 예시 글자 상태이면 입력이 아니므로 ""로 본다
     @staticmethod
     def _date_text(entry):
-        """날짜 칸 글자. 연한 회색 예시 글자 상태이면 입력이 아니므로 ""로 본다"""
         return "" if str(entry.cget("fg")) == COLOR["placeholder"] else entry.get()
 
+    #⭐ _set_name: 병원명 칸을 name으로 채운다
     def _set_name(self, name):
-        """병원명 칸을 name으로 채운다"""
         self.name_entry.delete(0, "end")
         self.name_entry.insert(0, name)
 
+    #⭐ _on_guess_click: 「쓰려던 건가요?」의 이름을 누르면 병원명 칸에 채운다 (자동으로 검색하지는 않는다)
     def _on_guess_click(self, event):
-        """「쓰려던 건가요?」의 이름을 누르면 병원명 칸에 채운다 (자동으로 검색하지는 않는다)"""
         name = self.msg_name.cget("text")
         if name:
             self._set_name(name)

@@ -1,9 +1,3 @@
-"""더미 병원 파일 만들기 — 한 번만 실행한다.
-save_hospital_response.py로 저장한 실제 응답 두 개를 data/dummy_hospital.csv로 바꾼다.
-병원 API가 실패하면 HospitalApi가 이 파일을 쓴다 (EX-01, TE-02).
-
-실행: py make_dummy_hospital.py
-"""
 import csv
 
 from hospital_api import HospitalApi

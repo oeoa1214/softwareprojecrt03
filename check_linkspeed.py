@@ -1,12 +1,3 @@
-"""linkspeed.json(대구 교통소통정보 API 응답 저장 파일)으로 하는 확인 두 가지.
-
-  ① 번호 대조: STD_LINK_ID를 int로 바꿔 link.csv의 link_id와 맞는 개수를 센다.
-  ② 실제 데이터로 돌려 보기: (번호, 속도)로 speeds를 만들어 link.csv와 함께 ShortestRoad에 넣는다.
-
-사용:  python check_linkspeed.py linkspeed.json [--link data/link.csv] [--node data/node.csv] [--start 교차로번호]
-
-※ 같은 번호가 여러 번 나와도(평균은 오은찬이 만든다) 고치지 않고 그대로 넣는다.
-"""
 import argparse
 import json
 import os
@@ -16,8 +7,8 @@ from road_api import RoadApi
 from shortest_road import ShortestRoad
 
 
+#⭐ read_speeds: 속도 JSON에서 (link_id, km/h) 리스트 반환
 def read_speeds(json_path):
-    """반환: [(link_id:int, speed_kmh:float), ...]  (body -> items -> item 목록의 STD_LINK_ID, LINK_SPEED)"""
     with open(json_path, encoding="utf-8") as f:
         data = json.load(f)
     items = data["body"]["items"]
@@ -31,14 +22,15 @@ def read_speeds(json_path):
     return speeds
 
 
+#⭐ compare_ids: (서로 다른 번호 수, link.csv에 있는 번호 수, 없는 번호 목록) 반환
 def compare_ids(speeds, links):
-    """반환: (서로 다른 번호 수, link.csv에 있는 번호 수, 없는 번호 목록)"""
     ids = {i for i, _ in speeds}
     have = {l[0] for l in links}
     missing = sorted(ids - have)
     return len(ids), len(ids) - len(missing), missing
 
 
+#⭐ main: 명령줄로 받은 속도 JSON 파일과 link.csv를 비교해 결과를 출력하는 함수
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("json_path")

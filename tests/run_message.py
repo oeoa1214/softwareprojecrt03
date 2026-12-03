@@ -1,8 +1,3 @@
-"""Message를 눈으로 확인하는 실행 파일 (TE 번호 없음, 분담서2 5장 Message 단위 테스트).
-실행: py tests/run_message.py   (프로젝트 맨 위 폴더에서)
-- 이름이 튜플인 문구(경고창)는 버튼을 누르면 경고창으로 뜬다. 「닫기」를 누르면 터미널에 '닫기 눌림'이 찍힌다.
-- 글 문구는 버튼을 누르면 버튼 위에 2초 안내(흰색)로 뜬다.
-- 맨 아래 「회색 안내」는 gray=True, 「안내 두 번」은 2초 안에 두 번 띄워 앞 것이 먼저 사라지는지 본다."""
 import os
 import sys
 import tkinter as tk
@@ -20,7 +15,7 @@ names = [n for n in vars(Message) if n.isupper()]
 print("문구 상수", len(names), "개")
 frame = tk.Frame(root)
 frame.pack(fill="both", expand=True, padx=10, pady=10)
-btn_holder = {}   # {상수 이름: 버튼}. for문 밖에서 한 번만 만든다 (안에서 만들면 마지막 사전만 남는다)
+btn_holder = {}   # {상수 이름: 버튼}. for문 밖에서 한 번만 만든다 (안에서 만들면 마지막 딕셔너리만 남는다)
 for i, name in enumerate(names):
     value = getattr(Message, name)
     if isinstance(value, tuple):

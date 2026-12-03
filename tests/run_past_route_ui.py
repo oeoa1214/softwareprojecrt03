@@ -1,9 +1,3 @@
-"""PastRouteUi를 혼자 띄워 보는 실행 파일 (TE-16 · 19~21 · 26~28, 분담서2 5장 「혼자 테스트하는 법」).
-PastRouteManager 고침이 오기 전에는 같은 메소드 네 개를 가진 가짜(FakeManager)로 화면을 만든다.
-진짜 PastRouteManager를 받은 뒤에는 FakeManager(ROWS) 자리에 진짜를 넣어 다시 돌린다.
-실행: py tests/run_past_route_ui.py   (프로젝트 맨 위 폴더에서)
-- 병원명 「경북대병원」 검색 -> 쓰려던 건가요? / 「서울대병원」 검색 -> 음, 이 병원은…
-- 병원명 「대구가」 입력 -> 추천 목록"""
 import os
 import sys
 import tkinter as tk
@@ -15,11 +9,12 @@ from page_tinker.past_route_ui import PastRouteUi
 
 
 class FakeManager:
-    """PastRouteManager 고침이 오기 전에 화면만 확인하는 가짜 (테스트 코드 안에서만 쓴다)"""
+    #⭐ __init__: 가짜 PastRouteManager에 화면 확인용 기록과 삭제 성공 여부를 넣는 함수
     def __init__(self, rows, delete_ok=True):
         self.rows = rows
         self.delete_ok = delete_ok           # False로 만들면 DB 삭제 실패 확인
 
+    #⭐ search: 화면 확인용으로 정해 둔 검색 결과를 돌려주는 함수
     def search(self, id_text, name_text, year, month, day):
         if name_text == "경북대병원":
             return [], ("guess", "경북대학교병원")
@@ -38,14 +33,17 @@ class FakeManager:
             rows = [r for r in rows if r[1].day == int(day)]
         return rows, None
 
+    #⭐ suggest: 3글자 이상이면 정해 둔 추천 병원 이름을 돌려주는 함수
     def suggest(self, name_text):
         if len(name_text.replace(" ", "")) < 3:
             return []
         return ["대구가톨릭대학교병원", "대구가톨릭대학교칠곡가톨릭병원"]
 
+    #⭐ count: 가짜 기록 개수를 돌려주는 함수
     def count(self):
         return len(self.rows)
 
+    #⭐ delete: 가짜 기록에서 route_id 줄을 지우고 성공 여부를 돌려주는 함수
     def delete(self, route_id):
         if self.delete_ok:
             self.rows = [r for r in self.rows if r[0] != route_id]

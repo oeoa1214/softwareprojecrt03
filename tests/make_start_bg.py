@@ -1,6 +1,3 @@
-"""메인 화면 바탕 그림(page_tinker/images/start_bg.png)을 만든다. 한 번만 돌리면 된다.
-가운데 #F67453 -> 가장자리 #FE9A3F로 퍼지는 주황, 960x650 (UI/UX 설계서 3.1)
-실행: py tests/make_start_bg.py  (프로젝트 맨 위 폴더에서)"""
 import os
 from PIL import Image
 

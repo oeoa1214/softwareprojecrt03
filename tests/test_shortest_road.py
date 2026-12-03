@@ -9,14 +9,17 @@ S, A, B, C, H1, H2, H3 = 1, 2, 3, 4, 5, 6, 7
 KMH36 = 36
 
 
+#⭐ L: 초 단위 시간으로 도로 한 줄을 만드는 함수 (36km/h에서 길이 = 초 × 10m)
 def L(link_id, f, t, seconds):
     return (link_id, f, t, seconds * 10.0, KMH36)
 
 
+#⭐ test_3_4_3_1_passway_time_600m_36kmh_is_60s: 600m를 36km/h로 가면 60초가 나오는지 확인
 def test_3_4_3_1_passway_time_600m_36kmh_is_60s():
     assert ShortestRoad([], []).passway_time(600, 36) == 60.0
 
 
+#⭐ test_3_4_3_2_heap_order: heap에서 시간이 짧은 교차로부터 꺼내지는지 확인
 def test_3_4_3_2_heap_order():
     h = []
     for item in [(60, "A"), (90, "C"), (30, "B")]:
@@ -24,6 +27,7 @@ def test_3_4_3_2_heap_order():
     assert "".join(heapq.heappop(h)[1] for _ in range(3)) == "BAC"
 
 
+#⭐ test_3_4_3_3_dijkstra_takes_cheaper_path: 더 빠른 경로(120초 대신 90초)를 고르는지 확인
 def test_3_4_3_3_dijkstra_takes_cheaper_path():
     links = [L(1, S, A, 60), L(2, A, C, 60), L(3, S, B, 60), L(4, B, C, 30)]
     sr = ShortestRoad(links, [])
@@ -32,6 +36,7 @@ def test_3_4_3_3_dijkstra_takes_cheaper_path():
     assert sr.make_route(C) == [S, B, C]
 
 
+#⭐ test_3_4_3_4_faster_hospital_first_even_if_farther: 거리가 멀어도 더 빨리 도착하는 병원이 앞에 오는지 확인
 def test_3_4_3_4_faster_hospital_first_even_if_farther():
     # 병원1: 사고->A->병원1 (1km, 100초) / 병원2: 사고->B->병원2 (500m, 200초)
     links = [(1, S, A, 500, 36), (2, A, H1, 500, 36),
@@ -44,6 +49,7 @@ def test_3_4_3_4_faster_hospital_first_even_if_farther():
     assert rows[1][3] == 200 / 60 and rows[1][4] == 500
 
 
+#⭐ test_3_5_2_2_speed_boundaries: 속도 0 · 151은 빼고 1 · 150은 쓰는지 확인
 def test_3_5_2_2_speed_boundaries():
     # 속도 0, 1, 150, 151인 도로: 0과 151은 graph에 없고 1, 150은 있다.
     links = [(1, S, A, 1000, 60), (2, S, B, 1000, 60), (3, S, C, 1000, 60), (4, S, H1, 1000, 60)]
@@ -54,16 +60,19 @@ def test_3_5_2_2_speed_boundaries():
     assert B in dist and C in dist
 
 
+#⭐ test_speed_missing_uses_max_spd: API 속도가 없으면 제한 속도를 쓰는지 확인
 def test_speed_missing_uses_max_spd():
     sr = ShortestRoad([(1, S, A, 1000, 60)], [])          # speeds에 없는 도로
     assert sr.dijkstra(S)[A] == pytest.approx(60.0)        # 1000 / (60/3.6) = 60초
 
 
+#⭐ test_api_speed_overrides_max_spd: API 속도가 있으면 제한 속도 대신 API 속도를 쓰는지 확인
 def test_api_speed_overrides_max_spd():
     sr = ShortestRoad([(1, S, A, 1000, 60)], [(1, 30)])
     assert sr.dijkstra(S)[A] == pytest.approx(120.0)
 
 
+#⭐ test_TE14_no_bed_hospitals_go_last: 병상이 없는 병원이 목록 맨 뒤로 가는지 확인
 def test_TE14_no_bed_hospitals_go_last():
     links = [L(1, S, H1, 60), L(2, S, H2, 120), L(3, S, H3, 300), L(4, S, A, 30), L(5, S, B, 40)]
     sr = ShortestRoad(links, [])
@@ -74,6 +83,7 @@ def test_TE14_no_bed_hospitals_go_last():
     assert [r[0] for r in rows] == ["h1", "h2", "h3", "a", "b"]
 
 
+#⭐ test_3_5_2_3_start_hospital_and_unreachable: 출발 교차로의 병원은 0초, 갈 수 없는 병원은 빠지는지 확인
 def test_3_5_2_3_start_hospital_and_unreachable():
     links = [L(1, S, A, 60)]
     sr = ShortestRoad(links, [])
@@ -84,6 +94,7 @@ def test_3_5_2_3_start_hospital_and_unreachable():
     assert sr.make_route(99) == []
 
 
+#⭐ test_3_4_3_table_beds_none_goes_last: 병상 수를 모르는(None) 병원이 맨 뒤로 가는지 확인
 def test_3_4_3_table_beds_none_goes_last():
     links = [L(1, S, H1, 30), L(2, S, H2, 90)]
     sr = ShortestRoad(links, [])
@@ -93,11 +104,13 @@ def test_3_4_3_table_beds_none_goes_last():
     assert rows[1][2] is None
 
 
+#⭐ test_sort_before_dijkstra_raises: dijkstra 전에 sort_hospitals를 부르면 ValueError가 나는지 확인
 def test_sort_before_dijkstra_raises():
     with pytest.raises(ValueError):
         ShortestRoad([], []).sort_hospitals([])
 
 
+#⭐ test_dummy_data_end_to_end_no_error: 더미 데이터로 처음부터 끝까지 돌려도 오류가 없는지 확인
 def test_dummy_data_end_to_end_no_error():
     nodes, links, is_dummy = RoadApi("없음", "없음").load_node_link()
     assert is_dummy
@@ -108,9 +121,8 @@ def test_dummy_data_end_to_end_no_error():
     assert all(r[3] >= 0 and r[4] > 0 and r[5] >= 2 for r in rows)
 
 
+#⭐ test_3_5_same_time_shorter_distance_first: 도착 시간이 같으면 거리가 짧은 병원이 먼저 (2주차 정렬 한 줄)
 def test_3_5_same_time_shorter_distance_first():
-    """도착 시간이 같으면 거리가 짧은 병원이 먼저 (2주차 정렬 한 줄)
-    병원1: 600m 36km/h = 60초 / 병원2: 300m 18km/h = 60초 (시간은 같고 거리는 병원2가 짧다)"""
     links = [(1, S, H1, 600, 36), (2, S, H2, 300, 18)]
     sr = ShortestRoad(links, [])
     sr.dijkstra(S)

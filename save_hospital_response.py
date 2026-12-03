@@ -1,8 +1,3 @@
-"""병원 API(IF-001) 응답 확인용 — 한 번만 실행한다.
-계획서 4.1: 받은 응답을 파일로 저장해서 우리가 쓸 항목이 들어 있는지 먼저 확인한다.
-
-실행: py save_hospital_response.py   (프로젝트 폴더, api_key.txt 필요)
-"""
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
